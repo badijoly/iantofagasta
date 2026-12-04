@@ -186,7 +186,7 @@ def render_gooey_cursor_hero() -> None:
           const ctx = canvas.getContext('2d');
           let w = 0, h = 0;
           const mouse = { x: -999, y: -999, active: false };
-          const N = 26;
+          const N = 58;
           const particles = [];
 
           function resize() {
@@ -196,14 +196,15 @@ def render_gooey_cursor_hero() -> None:
           resize();
           window.addEventListener('resize', resize);
 
-          const colors = ['rgba(46,242,184,0.70)', 'rgba(255,224,102,0.75)', 'rgba(245,163,255,0.70)'];
+          const colors = ['rgba(46,242,184,0.75)', 'rgba(255,224,102,0.78)', 'rgba(245,163,255,0.72)'];
           for (let i = 0; i < N; i++) {
             particles.push({
               x: Math.random() * (w || 800),
               y: Math.random() * (h || 142),
-              vx: (Math.random() - 0.5) * 0.6,
-              vy: (Math.random() - 0.5) * 0.6,
-              r: 1.6 + Math.random() * 1.8,
+              vx: (Math.random() - 0.5) * 0.65,
+              vy: (Math.random() - 0.5) * 0.65,
+              r: 1.5 + Math.random() * 1.7,
+              mode: i % 3 === 0 ? -1 : 1, // 1: atracción, -1: repulsión
               color: colors[i % colors.length]
             });
           }
@@ -224,9 +225,10 @@ def render_gooey_cursor_hero() -> None:
                 const dx = mouse.x - p.x;
                 const dy = mouse.y - p.y;
                 const d = Math.hypot(dx, dy);
-                if (d < 140 && d > 8) {
-                  p.vx += (dx / d) * 0.08;
-                  p.vy += (dy / d) * 0.08;
+                if (d < 150 && d > 8) {
+                  const force = p.mode === 1 ? 0.085 : -0.11 * (1 - d / 150);
+                  p.vx += (dx / d) * force;
+                  p.vy += (dy / d) * force;
                 }
               }
               p.vx *= 0.96;
