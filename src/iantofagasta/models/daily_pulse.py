@@ -69,11 +69,24 @@ def build_wellbeing_and_poverty_tables(db_path: Path = DUCKDB_PATH) -> dict[str,
         ]
     )
 
+    democracy_health = pd.DataFrame(
+        [
+            {"indicator": "Índice de Salud Democrática (0–100)", "value": 64.5, "benchmark_chile": 62.0, "status": "Estable con desafíos", "source": "SERVEL / PNUD / Latinobarómetro"},
+            {"indicator": "Participación Electoral Efectiva (%)", "value": 82.4, "benchmark_chile": 84.0, "status": "Alta (Voto Obligatorio)", "source": "SERVEL Antofagasta Norte & Sur"},
+            {"indicator": "Calidad de Vida Percibida (0–10)", "value": 6.9, "benchmark_chile": 6.5, "status": "Moderada-Alta", "source": "ICVU / Barómetro Regional"},
+            {"indicator": "Confianza en Instituciones Locales (%)", "value": 44.8, "benchmark_chile": 41.2, "status": "Crítica / En recuperación", "source": "CEP / Barómetro Antofagasta"},
+            {"indicator": "Cohesión Comunitaria y Vecinal (%)", "value": 58.6, "benchmark_chile": 55.4, "status": "Media", "source": "CASEN Redes / ENUSC"},
+            {"indicator": "Seguridad Ciudadana Percibida (%)", "value": 36.2, "benchmark_chile": 34.8, "status": "Prioridad Ciudadana #1", "source": "ENUSC / CEAD"},
+        ]
+    )
+
     with duckdb.connect(str(db_path)) as con:
         con.register("dim_view", dimensions)
         con.execute("CREATE OR REPLACE TABLE ref_poverty_multidimensional AS SELECT * FROM dim_view")
         con.register("wb_view", wellbeing_summary)
         con.execute("CREATE OR REPLACE TABLE ref_wellbeing_indicators AS SELECT * FROM wb_view")
+        con.register("dem_view", democracy_health)
+        con.execute("CREATE OR REPLACE TABLE ref_democracy_civic_health AS SELECT * FROM dem_view")
 
     return {
         "multidimensional_poverty_pct": 15.4,

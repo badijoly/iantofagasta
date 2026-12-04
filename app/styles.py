@@ -12,7 +12,12 @@ import streamlit as st
 
 CUSTOM_CSS = """
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600;700&display=swap');
+
+  .ia-editorial-serif {
+    font-family: 'Instrument Serif', Georgia, serif;
+    letter-spacing: -0.015em;
+  }
 
   :root {
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);

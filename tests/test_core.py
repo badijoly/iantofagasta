@@ -40,6 +40,7 @@ def test_duckdb_tables_populated() -> None:
             "geo_behavior_pois",
             "ref_poverty_multidimensional",
             "ref_wellbeing_indicators",
+            "ref_democracy_civic_health",
         }
         assert expected.issubset(tables)
 

@@ -18,8 +18,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from components import (
-    render_draggable_kpi_deck,
-    render_gooey_cursor_hero,
+    render_editorial_bento_home,
+    render_living_antofagasta_city,
     render_pinned_scroll_bar,
 )
 from styles import inject_design_system, style_plotly_figure
@@ -76,7 +76,7 @@ else:
 
 
 @st.cache_data(ttl=300)
-def load_base_tables() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def load_base_tables() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
         manzanas = con.execute(
             """
@@ -93,10 +93,11 @@ def load_base_tables() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Dat
         aq_daily = con.execute("SELECT * FROM env_air_quality_daily ORDER BY date").df()
         pov_dim = con.execute("SELECT * FROM ref_poverty_multidimensional").df()
         wb_ind = con.execute("SELECT * FROM ref_wellbeing_indicators").df()
-    return manzanas, climate_sum, climate_fcst, agents, beh_sum, aq_daily, pov_dim, wb_ind
+        dem_df = con.execute("SELECT * FROM ref_democracy_civic_health").df()
+    return manzanas, climate_sum, climate_fcst, agents, beh_sum, aq_daily, pov_dim, wb_ind, dem_df
 
 
-manzanas_df, climate_sum_df, climate_fcst_df, agents_df, beh_sum_df, aq_daily_df, pov_dim_df, wb_ind_df = load_base_tables()
+manzanas_df, climate_sum_df, climate_fcst_df, agents_df, beh_sum_df, aq_daily_df, pov_dim_df, wb_ind_df, dem_df = load_base_tables()
 backends = check_backends()
 
 with st.sidebar:
@@ -179,6 +180,11 @@ with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
     sim_agents = con.execute("SELECT * FROM sim_heat_2026_2027_agents").df()
     sim_mz = con.execute("SELECT * FROM sim_heat_2026_2027_summary").df()
 
+daily_pulse = compute_daily_pulse(
+    current_tmax_c=float(sim_res["base_tmax_c"]),
+    current_pm10=float(aq_daily_df["pm10_mean"].mean()) + pm10_delta,
+)
+
 render_pinned_scroll_bar(
     year_range=str(sim_res["year_range"]),
     pop_total=int(beh_sum_df["total_personas"].iloc[0]),
@@ -187,25 +193,26 @@ render_pinned_scroll_bar(
     ollama_active=backends["ollama"],
     gemini_active=backends["gemini"],
 )
-render_gooey_cursor_hero()
-render_draggable_kpi_deck(
+render_editorial_bento_home(
+    date_str=str(daily_pulse["date_str"]),
+    pop_today=int(daily_pulse["pop_today"]),
     pop_2024=int(beh_sum_df["total_personas"].iloc[0]),
     bahia_sst=float(sim_res["bahia_sst_c"]),
     tmax_c=float(sim_res["base_tmax_c"]),
     uv_max=round(float(aq_daily_df["uv_index_max"].mean()) + uv_delta, 1),
     adaptation_gap_pct=float(sim_res["adaptation_gap_pct"]),
+    happiness_10=float(daily_pulse["happiness_10"]),
+    happiness_pct=float(daily_pulse["happiness_pct"]),
+    democracy_score=float(dem_df["value"].iloc[0]),
+    qol_score=float(dem_df[dem_df["indicator"].str.contains("Calidad de Vida")]["value"].iloc[0]),
 )
 
-daily_pulse = compute_daily_pulse(
-    current_tmax_c=float(sim_res["base_tmax_c"]),
-    current_pm10=float(aq_daily_df["pm10_mean"].mean()) + pm10_delta,
-)
-
-tab_pulse, tab0, tab_ff, tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+tab_pulse, tab0, tab_ff, tab_city, tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
     [
         "📡 Pulso Diario",
         "💬 Consultor General",
         "🔭 FeedForward Estratégico",
+        "🏙️ Ciudad Viva & Democracia",
         "🗺️ Territorio & Manzanas",
         "🌡️ Clima & Bahía San Jorge",
         "👥 Adaptación Ambiental",
@@ -453,6 +460,33 @@ with tab_ff:
             st.markdown("**🧭 Acciones Anticipatorias**")
             for a_item in ff_rep.feedforward_actions:
                 st.write(f"- {a_item}")
+
+with tab_city:
+    st.subheader("🏙️ Ciudad Viva & Salud Democrática de Antofagasta")
+    render_living_antofagasta_city(
+        happiness_pct=float(daily_pulse["happiness_pct"]),
+        democracy_score=float(dem_df["value"].iloc[0]),
+        bahia_sst=float(sim_res["bahia_sst_c"]),
+        tmax_c=float(sim_res["base_tmax_c"]),
+    )
+    dc1, dc2, dc3, dc4 = st.columns(4)
+    dc1.metric("Salud Democrática", f"{dem_df['value'].iloc[0]}/100", help="Índice compuesto de participación electoral, confianza institucional y cohesión vecinal.")
+    dc2.metric("Calidad de Vida Percibida", f"{dem_df['value'].iloc[2]}/10", help="Evaluación ciudadana de servicios urbanos, entorno y bienestar (ICVU / Barómetro Regional).")
+    dc3.metric("Confianza Institucional", f"{dem_df['value'].iloc[3]}%", help="Nivel de confianza ciudadana en instituciones municipales y regionales.")
+    dc4.metric("Cohesión Vecinal", f"{dem_df['value'].iloc[4]}%", help="Porcentaje de hogares con redes de apoyo y participación comunitaria activa (CASEN / ENUSC).")
+
+    st.dataframe(
+        dem_df,
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "indicator": st.column_config.TextColumn("Indicador Democrático y Cívico", help="Métrica clave de salud democrática y calidad de vida."),
+            "value": st.column_config.NumberColumn("Antofagasta", help="Valor estimado actual para la comuna.", format="%.1f"),
+            "benchmark_chile": st.column_config.NumberColumn("Promedio Chile", help="Referencia nacional.", format="%.1f"),
+            "status": st.column_config.TextColumn("Diagnóstico", help="Estado cualitativo actual."),
+            "source": st.column_config.TextColumn("Fuente", help="Institución o encuesta de referencia."),
+        },
+    )
 
 with tab1:
     c1, c2, c3, c4 = st.columns(4)
