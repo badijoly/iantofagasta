@@ -240,9 +240,15 @@ def render_gooey_cursor_hero() -> None:
               if (p.y < 0) p.y = h;
               if (p.y > h) p.y = 0;
 
-              ctx.beginPath();
-              ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
               ctx.fillStyle = p.color;
+              // Tiny citizen silhouette (head + shoulders)
+              const s = p.r * 1.45;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y - s * 0.85, s * 0.42, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(p.x, p.y + s * 0.55, s * 0.72, Math.PI, 0);
+              ctx.closePath();
               ctx.fill();
             }
             requestAnimationFrame(tick);
