@@ -697,7 +697,7 @@ def render_living_antofagasta_city(
             <span><i class="leg-dot" style="background:#F5A3FF;"></i>Demanda Social</span>
             <span><i class="leg-dot" style="background:#FB7185;"></i>Estrés Crítico</span>
           </div>
-          <span style="color:#94A3B8;">Escala: 1s = 10 min · Velocidad Censo 2024 (Auto 32 · Bus 18 · Peatón/Bici 8 km/h)</span>
+          <span style="color:#94A3B8;">Escala: 1s = 2 min · Velocidad Censo 2024 (Auto 32 · Bus 18 · Peatón/Bici 8 km/h) · Flujo por tierra</span>
         </div>
       </div>
 
@@ -744,17 +744,36 @@ def render_living_antofagasta_city(
             return [sx, sy];
           }}
 
-          // Spawn 180 citizens with interpretable speeds proportional to Censo 2024 transport modes:
-          // City N-S span ≈ 34 km. Time-lapse scale: 1s = 10 min (600s) at 60 fps.
-          // Bus (52%, ~18 km/h -> 3 km/10min -> ~0.00147 norm/frame)
-          // Car (24%, ~32 km/h -> 5.3 km/10min -> ~0.00260 norm/frame)
-          // Walk/Bike (24%, ~8 km/h -> 1.3 km/10min -> ~0.00065 norm/frame)
+          // Build western coastline boundary from REAL census blocks (20 N-S slices)
+          // so citizens NEVER walk across Bahía San Jorge water
+          const SLICES = 20;
+          const coastMinX = new Array(SLICES).fill(0.95);
+          for (const b of blocks) {{
+            const s = Math.min(SLICES - 1, Math.max(0, Math.floor(b[1] * SLICES)));
+            if (b[0] < coastMinX[s]) coastMinX[s] = b[0];
+          }}
+          function minLandX(ny) {{
+            const s = Math.min(SLICES - 1, Math.max(0, Math.floor(ny * SLICES)));
+            return coastMinX[s];
+          }}
+
+          // Pick a nearby destination block along the urban corridor (no cross-bay shortcuts)
+          function pickNearbyBlock(curNy) {{
+            const nearby = blocks.filter((b) => Math.abs(b[1] - curNy) < 0.14);
+            const pool = nearby.length > 10 ? nearby : blocks;
+            return pool[Math.floor(Math.random() * pool.length)];
+          }}
+
+          // Spawn 180 citizens with calm, readable speeds (1s = 2 min at 60 fps):
+          // Bus (52%, 18 km/h -> ~0.00029 norm/frame)
+          // Car (24%, 32 km/h -> ~0.00052 norm/frame)
+          // Walk/Bike (24%, 8 km/h -> ~0.00013 norm/frame)
           const moodColors = ['#2EF2B8', '#2EF2B8', '#FFE066', '#F5A3FF', '#FB7185'];
           const citizens = Array.from({{ length: 180 }}, (_, i) => {{
             const b1 = blocks[Math.floor(Math.random() * blocks.length)];
-            const b2 = blocks[Math.floor(Math.random() * blocks.length)];
+            const b2 = pickNearbyBlock(b1[1]);
             const rMode = Math.random();
-            const modeSpeed = rMode < 0.52 ? 0.00147 : (rMode < 0.76 ? 0.00260 : 0.00065);
+            const modeSpeed = rMode < 0.52 ? 0.00029 : (rMode < 0.76 ? 0.00052 : 0.00013);
             return {{
               nx: b1[0], ny: b1[1],
               tx: b2[0], ty: b2[1],
@@ -822,13 +841,15 @@ def render_living_antofagasta_city(
                 const dx = c.tx - c.nx;
                 const dy = c.ty - c.ny;
                 const dist = Math.hypot(dx, dy);
-                if (dist < 0.015) {{
-                  const nextB = blocks[Math.floor(Math.random() * blocks.length)];
+                if (dist < 0.012) {{
+                  const nextB = pickNearbyBlock(c.ny);
                   c.tx = nextB[0];
                   c.ty = nextB[1];
                 }} else {{
                   c.nx += (dx / dist) * c.speed;
                   c.ny += (dy / dist) * c.speed;
+                  const floorX = minLandX(c.ny);
+                  if (c.nx < floorX) c.nx = floorX + 0.005;
                 }}
 
                 if (mouse.active) {{
