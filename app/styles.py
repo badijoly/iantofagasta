@@ -156,11 +156,12 @@ CUSTOM_CSS = """
     border-radius: 16px;
   }
 
-  /* High-contrast multiselect tags (WCAG AAA dark text on #FFE066 gold) */
+  /* High-contrast multiselect tags (dark surface + gold border & gold text — never white on yellow) */
   [data-testid="stMultiSelect"] [data-baseweb="tag"],
   span[data-baseweb="tag"] {
-    background-color: var(--accent-gold) !important;
-    color: #111827 !important;
+    background-color: #1E293B !important;
+    border: 1px solid #FFE066 !important;
+    color: #FFE066 !important;
     font-weight: 600 !important;
     border-radius: 8px !important;
   }
@@ -169,8 +170,8 @@ CUSTOM_CSS = """
   span[data-baseweb="tag"] span,
   span[data-baseweb="tag"] svg,
   span[data-baseweb="tag"] path {
-    color: #111827 !important;
-    fill: #111827 !important;
+    color: #FFE066 !important;
+    fill: #FFE066 !important;
   }
 </style>
 """
