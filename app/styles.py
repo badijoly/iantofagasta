@@ -154,6 +154,19 @@ CUSTOM_CSS = """
     border: 1px solid var(--border-subtle);
     border-radius: 16px;
   }
+
+  /* High-contrast multiselect tags (WCAG AAA dark text on #FFE066 gold) */
+  span[data-baseweb="tag"] {
+    background-color: var(--accent-gold) !important;
+    color: #111827 !important;
+    font-weight: 600 !important;
+    border-radius: 8px !important;
+  }
+  span[data-baseweb="tag"] span,
+  span[data-baseweb="tag"] svg {
+    color: #111827 !important;
+    fill: #111827 !important;
+  }
 </style>
 """
 
