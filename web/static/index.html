@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IAntofagasta | Gemelo Digital Urbano 2050</title>
+  <link rel="icon" href="/assets/iantofagasta_icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/app.css" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+  <!-- Pinned Scroll Bar -->
+  <header class="pinned-bar">
+    <div class="pinned-left">
+      <span class="live-dot"></span>
+      <strong>IAntofagasta</strong>
+      <span class="muted">·</span>
+      <span>Horizonte <strong style="color:var(--gold);">2026–2050</strong></span>
+      <span class="badge-pill" id="pin-date">Cargando fecha...</span>
+    </div>
+    <div class="pinned-right">
+      <span id="pin-pop">👥 — hab.</span>
+      <span id="pin-bahia">🌊 Bahía San Jorge — °C</span>
+      <span id="pin-air">🌡️ Aire — °C</span>
+      <span class="badge-pill" id="pin-ai">🤖 Detectando IA...</span>
+    </div>
+  </header>
+
+  <!-- Landing Hero: 8 Frames in Motion around Central IAntofagasta Logo -->
+  <section class="landing-hero" id="landing-hero">
+    <canvas id="swarm-canvas"></canvas>
+    <div class="frames-3x3" id="frames-grid">
+      <div class="frame-tile" data-mod="pulse">
+        <div><div class="f-num">01 · Pulso Diario</div><div class="f-title">Dinámica Vital Hoy</div></div>
+        <div><div class="f-stat" id="f1-stat">—</div><div class="f-desc">Población hoy, nacimientos, defunciones, graduados y empresas.</div></div>
+      </div>
+
+      <div class="frame-tile" data-mod="consultor">
+        <div><div class="f-num">02 · Consultor General</div><div class="f-title">Chat & Futurología</div></div>
+        <div><div class="f-stat">10 Criterios · 2050</div><div class="f-desc">Simulación abierta con Ollama + Gemini, condiciones y fecha futura.</div></div>
+      </div>
+
+      <div class="frame-tile" data-mod="feedforward">
+        <div><div class="f-num">03 · FeedForward</div><div class="f-title">Estrategias 2050</div></div>
+        <div><div class="f-stat">ERI · EMRA · ERD · ECLP</div><div class="f-desc">Cruce prospectivo con Corredor Bioceánico de Capricornio.</div></div>
+      </div>
+
+      <div class="frame-tile" data-mod="ciudad_viva">
+        <div><div class="f-num">04 · Ciudad Viva</div><div class="f-title">Salud Democrática</div></div>
+        <div><div class="f-stat" id="f4-stat">—</div><div class="f-desc">180 ciudadanos sobre 3.171 manzanas reales e índice cívico.</div></div>
+      </div>
+
+      <!-- Center Logo Focal Tile -->
+      <div class="center-logo-tile">
+        <img src="/assets/iantofagasta_logo.png" alt="IAntofagasta" />
+        <div class="center-tagline">Gemelo Digital Urbano · Horizonte <span>2050</span></div>
+      </div>
+
+      <div class="frame-tile" data-mod="territorio">
+        <div><div class="f-num">05 · Territorio</div><div class="f-title">Censo 2024 & OSM</div></div>
+        <div><div class="f-stat">401.096 hab. · 1.131 POIs</div><div class="f-desc">Microdatos de personas, hogares, viviendas y accesibilidad.</div></div>
+      </div>
+
+      <div class="frame-tile" data-mod="clima">
+        <div><div class="f-num">06 · Clima & Mar</div><div class="f-title">Bahía San Jorge</div></div>
+        <div><div class="f-stat" id="f6-stat">—</div><div class="f-desc">Serie ERA5 2000–2026, El Niño, SST marina, PM10 e Índice UV.</div></div>
+      </div>
+
+      <div class="frame-tile" data-mod="adaptacion">
+        <div><div class="f-num">07 · Bienestar</div><div class="f-title">Adaptación & Pobreza</div></div>
+        <div><div class="f-stat" id="f7-stat">—</div><div class="f-desc">Pobreza multisistémica (5 dim.) y brechas de adaptación 2050.</div></div>
+      </div>
+
+      <div class="frame-tile" data-mod="electoral">
+        <div><div class="f-num">08 · Ciudadanía</div><div class="f-title">Electoral & Empatía</div></div>
+        <div><div class="f-stat">SERVEL Norte / Sur</div><div class="f-desc">Mapas de empatía IA y respuesta ciudadana a políticas públicas.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace (Zero Forced Sidebar) -->
+  <main class="container" id="pulso-section">
+    <div class="section-head">
+      <div>
+        <h2 class="editorial-h2">📡 Pulso Diario Predictivo de Antofagasta</h2>
+        <p class="muted" id="pulse-date-label">Lectura predictiva del día · Censo 2024 + Estadísticas Vitales + CASEN + Open-Meteo</p>
+      </div>
+    </div>
+
+    <div class="pulse-narrative" id="pulse-narrative">Cargando lectura diaria...</div>
+
+    <div class="kpi-grid-6" id="pulse-kpis"></div>
+
+    <!-- 4 Draggable Antofagasta Landmark Cards -->
+    <div class="section-head" style="margin-top:8px;">
+      <span class="muted">🖐️ <strong>Hitos de Antofagasta (Tarjetas Arrastrables)</strong> — Arrastra para reordenar tus prioridades</span>
+    </div>
+    <div class="landmark-deck" id="landmark-deck"></div>
+
+    <!-- Module Navbar (One button per module, no cutoff tabs) -->
+    <div id="modules-anchor" class="section-head" style="margin-top:16px;">
+      <h2 class="editorial-h2">🧭 Módulos de Exploración y Simulación</h2>
+    </div>
+    <nav class="module-navbar" id="module-navbar"></nav>
+
+    <div class="module-hero" id="module-hero"></div>
+    <section class="module-panel" id="module-panel"></section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

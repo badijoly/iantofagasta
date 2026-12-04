@@ -13,8 +13,11 @@ Gemelo digital urbano, demográfico, climático y conductual de la comuna de **A
 ## Ejecutar en Local
 ```powershell
 uv run pytest -v
-uv run streamlit run app/dashboard.py
+uv run uvicorn web.server:app --host 0.0.0.0 --port 8000
 ```
+Abre [http://localhost:8000](http://localhost:8000) para el entorno web editorial sin barra lateral (landing de 8 marcos + Pulso Diario + Ciudad Viva + Consultor/FeedForward).
+
+*(Alternativa legacy en Streamlit: `uv run streamlit run app/dashboard.py`)*
 
 ## Despliegue Online (GitHub + Streamlit Community Cloud)
 1. Sube este repositorio a GitHub (`iantofagasta.duckdb` pesa ~36,5 MB y cumple el límite de 100 MB de GitHub).

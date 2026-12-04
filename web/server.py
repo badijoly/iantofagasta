@@ -1,0 +1,241 @@
+"""FastAPI Web Server for IAntofagasta Digital Twin."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+import sys
+from typing import Literal
+
+import duckdb
+import numpy as np
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+SRC_DIR = ROOT_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from iantofagasta.agents.llm_router import check_backends, generate_empathy_map
+from iantofagasta.config import DUCKDB_PATH
+from iantofagasta.models.daily_pulse import compute_daily_pulse
+from iantofagasta.scenarios.electoral_and_policy import simulate_policy_and_electoral_response
+from iantofagasta.scenarios.feedforward import STRATEGIC_FRAMEWORKS, run_feedforward_analysis
+from iantofagasta.scenarios.futures_chat import run_futures_chat
+from iantofagasta.scenarios.heat_2026_2027 import run_heat_simulation
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+ASSETS_DIR = ROOT_DIR / "assets"
+
+app = FastAPI(title="IAntofagasta Digital Twin API", version="1.0.0")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+if ASSETS_DIR.exists():
+    app.mount("/assets", StaticFiles(directory=str(ASSETS_DIR)), name="assets")
+
+
+class ChatRequest(BaseModel):
+    situation: str
+    conditions: str = ""
+    target_date: str = "2027-06-01"
+    filters: dict[str, list[str]] = Field(default_factory=dict)
+    backend: Literal["auto", "ollama", "gemini", "offline"] = "auto"
+
+
+class FeedForwardRequest(BaseModel):
+    selected_strategies: list[str] = Field(default_factory=lambda: list(STRATEGIC_FRAMEWORKS.keys()))
+    custom_topics: str = ""
+    target_date: str = "2035-01-01"
+    filters: dict[str, list[str]] = Field(default_factory=dict)
+    backend: Literal["auto", "ollama", "gemini", "offline"] = "auto"
+
+
+class HeatRequest(BaseModel):
+    year_start: int = 2026
+    year_end: int = 2027
+    extra_tmax_anomaly_c: float = 0.0
+    bahia_sst_delta_c: float = 0.0
+    uv_delta: float = 0.0
+    pm10_delta_ugm3: float = 0.0
+    wind_delta_kmh: float = 0.0
+    policy_cooling_centers: bool = False
+    policy_cooling_subsidy_q1_q2: bool = False
+
+
+class ElectoralRequest(BaseModel):
+    policy_name: str = "Plan Sombra, Áreas Verdes y Refugios Climáticos"
+    territorial_focus: str = "Todas"
+    health_safety_gain: float = 0.75
+    household_cost_impact: float = 0.15
+    climate_urgency_weight: float = 0.65
+
+
+class EmpathyRequest(BaseModel):
+    macrozona: str = "Centro-Norte"
+    quintil: str = "Q1"
+    backend: Literal["auto", "ollama", "gemini", "offline"] = "auto"
+
+
+@app.get("/")
+def serve_index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/api/overview")
+def get_overview() -> dict:
+    with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
+        beh = con.execute("SELECT * FROM censo2024_behavior_summary").df().iloc[0].to_dict()
+        aq = con.execute("SELECT * FROM env_air_quality_daily ORDER BY date DESC LIMIT 1").df().iloc[0].to_dict()
+        bahia = con.execute("SELECT * FROM env_bahia_sanjorge_daily ORDER BY date DESC LIMIT 1").df().iloc[0].to_dict()
+        dem = con.execute("SELECT * FROM ref_democracy_civic_health").df().to_dict(orient="records")
+        pov = con.execute("SELECT * FROM ref_poverty_multidimensional").df().to_dict(orient="records")
+        wb = con.execute("SELECT * FROM ref_wellbeing_indicators").df().to_dict(orient="records")
+        clim = con.execute("SELECT * FROM climate_summer_comparison ORDER BY summer_season DESC LIMIT 12").df()
+        agents_meta = con.execute(
+            """
+            SELECT DISTINCT macrozona, age_group, sex, quintil, employment_formality,
+                   education_level, household_type, economic_sector, migration_origin, literacy_status
+            FROM synthetic_agents
+            """
+        ).df()
+
+    heat = run_heat_simulation()
+    pulse = compute_daily_pulse(
+        current_tmax_c=float(heat["base_tmax_c"]),
+        current_pm10=float(aq["pm10_mean"]),
+    )
+    backends = check_backends()
+
+    filter_options = {
+        col: sorted(agents_meta[col].dropna().unique().tolist())
+        for col in agents_meta.columns
+    }
+    clim["summer_season"] = clim["summer_season"].astype(str)
+
+    return {
+        "pulse": pulse,
+        "backends": backends,
+        "heat": heat,
+        "censo2024_behavior": {k: float(v) if isinstance(v, (np.floating, float)) else int(v) for k, v in beh.items()},
+        "air_quality": {k: (str(v) if k == "date" else float(v)) for k, v in aq.items()},
+        "bahia_sanjorge": {k: (str(v) if k == "date" else float(v)) for k, v in bahia.items()},
+        "democracy_health": dem,
+        "poverty_dimensions": pov,
+        "wellbeing_indicators": wb,
+        "climate_seasons": clim.sort_values("summer_season").to_dict(orient="records"),
+        "strategic_frameworks": list(STRATEGIC_FRAMEWORKS.keys()),
+        "filter_options": filter_options,
+    }
+
+
+@app.get("/api/city-blocks")
+def get_city_blocks() -> dict:
+    with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
+        df = con.execute(
+            "SELECT centroid_lat, centroid_lon, macrozona FROM geo_manzanas WHERE TOTAL_PERS > 0"
+        ).df()
+
+    lat = df["centroid_lat"].to_numpy(dtype=float)
+    lon = df["centroid_lon"].to_numpy(dtype=float)
+    lat_min, lat_max = -23.745, -23.425
+    lon_min, lon_max = -70.455, -70.362
+    nx = np.clip((lon - lon_min) / (lon_max - lon_min), 0.02, 0.98)
+    ny = np.clip(1.0 - (lat - lat_min) / (lat_max - lat_min), 0.02, 0.98)
+
+    def _norm(pt_lat: float, pt_lon: float) -> list[float]:
+        return [
+            round((pt_lon - lon_min) / (lon_max - lon_min), 4),
+            round(1.0 - (pt_lat - lat_min) / (lat_max - lat_min), 4),
+        ]
+
+    landmarks = [
+        {"name": "La Portada", "xy": _norm(-23.506, -70.427)},
+        {"name": "La Chimba", "xy": _norm(-23.553, -70.391)},
+        {"name": "Hospital Regional", "xy": _norm(-23.619, -70.383)},
+        {"name": "Plaza Colón & Reloj", "xy": _norm(-23.646, -70.398)},
+        {"name": "Ruinas de Huanchaca", "xy": _norm(-23.681, -70.408)},
+        {"name": "Caleta Coloso", "xy": _norm(-23.731, -70.436)},
+    ]
+
+    return {
+        "blocks": [[round(float(x), 4), round(float(y), 4)] for x, y in zip(nx, ny)],
+        "landmarks": landmarks,
+    }
+
+
+@app.post("/api/chat")
+def post_chat(req: ChatRequest) -> dict:
+    dt = date.fromisoformat(req.target_date)
+    ans = run_futures_chat(
+        situation=req.situation,
+        conditions=req.conditions,
+        target_date=dt,
+        filters=req.filters,
+        backend=req.backend,
+    )
+    return ans.model_dump()
+
+
+@app.post("/api/feedforward")
+def post_feedforward(req: FeedForwardRequest) -> dict:
+    dt = date.fromisoformat(req.target_date)
+    rep = run_feedforward_analysis(
+        selected_strategies=req.selected_strategies,
+        custom_topics=req.custom_topics,
+        target_date=dt,
+        filters=req.filters,
+        backend=req.backend,
+    )
+    return rep.model_dump()
+
+
+@app.post("/api/heat")
+def post_heat(req: HeatRequest) -> dict:
+    return run_heat_simulation(
+        extra_tmax_anomaly_c=req.extra_tmax_anomaly_c,
+        bahia_sst_delta_c=req.bahia_sst_delta_c,
+        year_start=req.year_start,
+        year_end=req.year_end,
+        uv_delta=req.uv_delta,
+        pm10_delta_ugm3=req.pm10_delta_ugm3,
+        wind_delta_kmh=req.wind_delta_kmh,
+        policy_cooling_centers=req.policy_cooling_centers,
+        policy_cooling_subsidy_q1_q2=req.policy_cooling_subsidy_q1_q2,
+    )
+
+
+@app.post("/api/electoral")
+def post_electoral(req: ElectoralRequest) -> dict:
+    return simulate_policy_and_electoral_response(
+        policy_name=req.policy_name,
+        territorial_focus=req.territorial_focus,
+        health_safety_gain=req.health_safety_gain,
+        household_cost_impact=req.household_cost_impact,
+        climate_urgency_weight=req.climate_urgency_weight,
+    )
+
+
+@app.post("/api/empathy")
+def post_empathy(req: EmpathyRequest) -> dict:
+    with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
+        seg = con.execute(
+            "SELECT * FROM synthetic_agents WHERE macrozona = ? AND quintil = ?",
+            [req.macrozona, req.quintil],
+        ).df()
+
+    if seg.empty:
+        profile = {"macrozona": req.macrozona, "quintil": req.quintil, "ac_pct": 15.0, "mean_heat_vuln": 0.25}
+    else:
+        profile = {
+            "macrozona": req.macrozona,
+            "quintil": req.quintil,
+            "franja_territorial": str(seg["franja_territorial"].mode().iloc[0]),
+            "age_group": str(seg["age_group"].mode().iloc[0]),
+            "housing_type": str(seg["housing_type"].mode().iloc[0]),
+            "ac_pct": float(seg["has_ac"].mean() * 100),
+            "mean_heat_vuln": float(seg["heat_vulnerability_index"].mean()),
+        }
+    em = generate_empathy_map(profile, backend=req.backend)
+    return em.model_dump()

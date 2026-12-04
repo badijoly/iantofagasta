@@ -141,3 +141,49 @@ def test_feedforward_strategic_analysis() -> None:
     assert rep.subgroup_pop > 0
     assert len(rep.strategy_scores) == 5
     assert len(rep.feedforward_actions) >= 2
+
+
+def test_fastapi_web_endpoints() -> None:
+    import sys
+    from pathlib import Path
+
+    root_dir = str(Path(__file__).resolve().parents[1])
+    if root_dir not in sys.path:
+        sys.path.insert(0, root_dir)
+
+    from fastapi.testclient import TestClient
+    from web.server import app
+
+    client = TestClient(app)
+
+    r_home = client.get("/")
+    assert r_home.status_code == 200
+    assert "IAntofagasta" in r_home.text
+
+    r_ov = client.get("/api/overview")
+    assert r_ov.status_code == 200
+    ov = r_ov.json()
+    assert ov["pulse"]["pop_today"] >= 401_096
+    assert "democracy_health" in ov
+    assert "strategic_frameworks" in ov
+
+    r_blocks = client.get("/api/city-blocks")
+    assert r_blocks.status_code == 200
+    blocks_data = r_blocks.json()
+    assert len(blocks_data["blocks"]) > 2000
+    assert len(blocks_data["landmarks"]) >= 4
+
+    r_ff = client.post(
+        "/api/feedforward",
+        json={
+            "selected_strategies": ["ERD Antofagasta", "ECLP 2050"],
+            "custom_topics": "Corredor Bioceánico",
+            "target_date": "2035-06-01",
+            "filters": {},
+            "backend": "offline",
+        },
+    )
+    assert r_ff.status_code == 200
+    ff = r_ff.json()
+    assert ff["subgroup_pop"] > 0
+    assert len(ff["strategy_scores"]) == 2

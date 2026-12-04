@@ -23,7 +23,7 @@ def run_heat_simulation(
     db_path: Path = DUCKDB_PATH,
 ) -> dict[str, object]:
     """Simulate multi-year ambient + Bahía San Jorge SST + air/UV environmental stress across Antofagasta."""
-    with duckdb.connect(str(db_path), read_only=True) as con:
+    with duckdb.connect(str(db_path)) as con:
         agents = con.execute("SELECT * FROM synthetic_agents").df()
         fcst_row = con.execute(
             """
@@ -145,14 +145,11 @@ def run_heat_simulation(
     summary_mz["represented_pop"] = summary_mz["represented_pop"].round(0).astype(int)
     summary_mz["mean_peak_c"] = summary_mz["mean_peak_c"].round(2)
 
-    try:
-        with duckdb.connect(str(db_path)) as con:
-            con.register("sim_agents_view", sim_df)
-            con.execute("CREATE OR REPLACE TABLE sim_heat_2026_2027_agents AS SELECT * FROM sim_agents_view")
-            con.register("sim_sum_view", summary_mz)
-            con.execute("CREATE OR REPLACE TABLE sim_heat_2026_2027_summary AS SELECT * FROM sim_sum_view")
-    except duckdb.IOException:
-        pass
+    with duckdb.connect(str(db_path)) as con:
+        con.register("sim_agents_view", sim_df)
+        con.execute("CREATE OR REPLACE TABLE sim_heat_2026_2027_agents AS SELECT * FROM sim_agents_view")
+        con.register("sim_sum_view", summary_mz)
+        con.execute("CREATE OR REPLACE TABLE sim_heat_2026_2027_summary AS SELECT * FROM sim_sum_view")
 
     return {
         "year_range": f"{year_start}–{year_end}" if year_start != year_end else str(year_start),
