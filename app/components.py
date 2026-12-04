@@ -87,6 +87,372 @@ def render_pinned_scroll_bar(
     )
 
 
+def render_frames_in_motion_landing(
+    logo_path,
+    date_str: str,
+    pop_today: int,
+    pop_2024: int,
+    bahia_sst: float,
+    tmax_c: float,
+    adaptation_gap_pct: float,
+    happiness_10: float,
+    democracy_score: float = 64.5,
+) -> None:
+    """Render an 8-frame 'Frames in Motion' editorial landing hero with the IAntofagasta logo centered."""
+    import base64
+    from pathlib import Path
+
+    logo_b64 = ""
+    lp = Path(logo_path)
+    if lp.exists():
+        logo_b64 = base64.b64encode(lp.read_bytes()).decode("ascii")
+
+    logo_html = (
+        f'<img src="data:image/png;base64,{logo_b64}" alt="IAntofagasta" class="center-logo-img" />'
+        if logo_b64
+        else '<div class="center-logo-fallback">IAntofagasta</div>'
+    )
+
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600;700&display=swap');
+        * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+        body {{
+          background: transparent;
+          font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+          color: #FFFFFF;
+        }}
+        .landing-stage {{
+          position: relative;
+          width: 100%;
+          min-height: 440px;
+          border-radius: 24px;
+          background: radial-gradient(circle at 50% 50%, rgba(46,242,184,0.10), rgba(20,20,20,0.98) 66%);
+          border: 1px solid rgba(255,255,255,0.08);
+          padding: 20px;
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }}
+        #swarm-canvas {{
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          pointer-events: none;
+        }}
+        .frames-grid {{
+          position: relative;
+          z-index: 2;
+          width: 100%;
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+          grid-template-rows: repeat(2, 186px);
+          gap: 14px;
+        }}
+        .frame-card {{
+          position: relative;
+          overflow: hidden;
+          border-radius: 18px;
+          background: rgba(28, 28, 28, 0.78);
+          backdrop-filter: blur(8px);
+          border: 1px solid rgba(255,255,255,0.08);
+          padding: 16px 18px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1), border-color 220ms cubic-bezier(0.23, 1, 0.32, 1);
+          will-change: transform;
+        }}
+        .frame-card:nth-child(odd) {{
+          animation: floatA 7.5s ease-in-out infinite alternate;
+        }}
+        .frame-card:nth-child(even) {{
+          animation: floatB 8.2s ease-in-out infinite alternate;
+        }}
+        @keyframes floatA {{
+          0% {{ transform: translateY(0px); }}
+          100% {{ transform: translateY(-5px); }}
+        }}
+        @keyframes floatB {{
+          0% {{ transform: translateY(0px); }}
+          100% {{ transform: translateY(5px); }}
+        }}
+        /* Ink Fill hover */
+        .frame-card::before {{
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(120deg, rgba(46,242,184,0.12), rgba(255,224,102,0.08));
+          transform: scaleX(0);
+          transform-origin: left center;
+          transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+          pointer-events: none;
+        }}
+        .frame-card:hover::before {{ transform: scaleX(1); }}
+        .frame-card:hover {{
+          border-color: rgba(255, 224, 102, 0.45);
+          transform: translateY(-4px) scale(1.01) !important;
+        }}
+        .f-num {{
+          font-size: 10.5px;
+          font-weight: 600;
+          letter-spacing: 0.12em;
+          color: #2EF2B8;
+        }}
+        .f-title {{
+          font-family: 'Instrument Serif', Georgia, serif;
+          font-size: 22px;
+          line-height: 1.1;
+          color: #FFFFFF;
+          margin-top: 4px;
+        }}
+        .f-stat {{
+          font-size: 13px;
+          font-weight: 600;
+          color: #FFE066;
+          font-variant-numeric: tabular-nums;
+        }}
+        .f-desc {{
+          font-size: 11px;
+          color: #9E9E9E;
+          line-height: 1.35;
+        }}
+
+        /* Central Logo Focal Overlay */
+        .center-emblem {{
+          position: absolute;
+          z-index: 5;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%, -50%);
+          background: rgba(16, 18, 24, 0.88);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border: 1px solid rgba(255, 224, 102, 0.35);
+          border-radius: 22px;
+          padding: 18px 34px;
+          text-align: center;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+          pointer-events: none;
+        }}
+        .center-logo-img {{
+          width: 285px;
+          max-width: 70vw;
+          height: auto;
+          display: block;
+          margin: 0 auto;
+        }}
+        .center-logo-fallback {{
+          font-family: 'Instrument Serif', Georgia, serif;
+          font-size: 44px;
+          color: #FFFFFF;
+        }}
+        .center-caption {{
+          margin-top: 8px;
+          font-size: 11px;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+          color: #CBD5E1;
+        }}
+        .center-caption span {{
+          color: #2EF2B8;
+          font-weight: 600;
+        }}
+
+        @media (prefers-reduced-motion: reduce) {{
+          .frame-card {{ animation: none !important; }}
+        }}
+      </style>
+    </head>
+    <body>
+      <div class="landing-stage" id="hero-wrap">
+        <canvas id="swarm-canvas"></canvas>
+
+        <div class="center-emblem">
+          {logo_html}
+          <div class="center-caption">Gemelo Digital Urbano · Horizonte <span>2050</span> · {date_str}</div>
+        </div>
+
+        <div class="frames-grid">
+          <div class="frame-card">
+            <div>
+              <div class="f-num">01 · PULSO DIARIO</div>
+              <div class="f-title">Dinámica Vital Hoy</div>
+            </div>
+            <div>
+              <div class="f-stat">{pop_today:,} hab.</div>
+              <div class="f-desc">Proyección diaria INE + nacimientos, defunciones, graduados y empresas.</div>
+            </div>
+          </div>
+
+          <div class="frame-card">
+            <div>
+              <div class="f-num">02 · CONSULTOR GENERAL</div>
+              <div class="f-title">Chat & Futurología</div>
+            </div>
+            <div>
+              <div class="f-stat">10 Criterios · 2050</div>
+              <div class="f-desc">Simulación abierta con Ollama + Gemini sobre subgrupos y condiciones.</div>
+            </div>
+          </div>
+
+          <div class="frame-card">
+            <div>
+              <div class="f-num">03 · FEEDFORWARD</div>
+              <div class="f-title">Estrategias 2050</div>
+            </div>
+            <div>
+              <div class="f-stat">ERI · EMRA · ERD · ECLP</div>
+              <div class="f-desc">Cruce prospectivo incluyendo Corredor Bioceánico de Capricornio.</div>
+            </div>
+          </div>
+
+          <div class="frame-card">
+            <div>
+              <div class="f-num">04 · CIUDAD VIVA</div>
+              <div class="f-title">Salud Democrática</div>
+            </div>
+            <div>
+              <div class="f-stat">{democracy_score}/100 · Feliz {happiness_10}/10</div>
+              <div class="f-desc">180 ciudadanos en movimiento sobre 3.171 manzanas reales.</div>
+            </div>
+          </div>
+
+          <div class="frame-card">
+            <div>
+              <div class="f-num">05 · TERRITORIO</div>
+              <div class="f-title">Censo 2024 & OSM</div>
+            </div>
+            <div>
+              <div class="f-stat">{pop_2024:,} hab. · 1.131 POIs</div>
+              <div class="f-desc">Microdatos reales de personas, hogares, viviendas y accesibilidad.</div>
+            </div>
+          </div>
+
+          <div class="frame-card">
+            <div>
+              <div class="f-num">06 · CLIMA & MAR</div>
+              <div class="f-title">Bahía San Jorge</div>
+            </div>
+            <div>
+              <div class="f-stat">Aire {tmax_c}°C · Mar {bahia_sst}°C</div>
+              <div class="f-desc">Serie ERA5 2000–2026, El Niño, oleaje, PM10/PM2.5 e Índice UV.</div>
+            </div>
+          </div>
+
+          <div class="frame-card">
+            <div>
+              <div class="f-num">07 · BIENESTAR</div>
+              <div class="f-title">Pobreza Multisistémica</div>
+            </div>
+            <div>
+              <div class="f-stat">15,4% · Brecha {adaptation_gap_pct}%</div>
+              <div class="f-desc">5 dimensiones CASEN, vulnerabilidad térmica y refugios climáticos.</div>
+            </div>
+          </div>
+
+          <div class="frame-card">
+            <div>
+              <div class="f-num">08 · CIUDADANÍA</div>
+              <div class="f-title">Electoral & Empatía</div>
+            </div>
+            <div>
+              <div class="f-stat">SERVEL Norte / Sur</div>
+              <div class="f-desc">Mapas de empatía IA, Focus Group y respuesta a políticas públicas.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        (function() {{
+          const canvas = document.getElementById('swarm-canvas');
+          const wrap = document.getElementById('hero-wrap');
+          const ctx = canvas.getContext('2d');
+          let w = 0, h = 0;
+          const mouse = {{ x: -999, y: -999, active: false }};
+          const N = 46;
+          const particles = [];
+
+          function resize() {{
+            w = canvas.width = wrap.clientWidth;
+            h = canvas.height = wrap.clientHeight;
+          }}
+          resize();
+          window.addEventListener('resize', resize);
+
+          const colors = ['rgba(46,242,184,0.55)', 'rgba(255,224,102,0.55)', 'rgba(245,163,255,0.50)'];
+          for (let i = 0; i < N; i++) {{
+            particles.push({{
+              x: Math.random() * (w || 900),
+              y: Math.random() * (h || 440),
+              vx: (Math.random() - 0.5) * 0.55,
+              vy: (Math.random() - 0.5) * 0.55,
+              r: 1.4 + Math.random() * 1.4,
+              mode: i % 3 === 0 ? -1 : 1,
+              color: colors[i % colors.length]
+            }});
+          }}
+
+          wrap.addEventListener('mousemove', (e) => {{
+            const rect = wrap.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+            mouse.active = true;
+          }});
+          wrap.addEventListener('mouseleave', () => {{ mouse.active = false; }});
+
+          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          function tick() {{
+            ctx.clearRect(0, 0, w, h);
+            for (const p of particles) {{
+              if (mouse.active && !reduced) {{
+                const dx = mouse.x - p.x;
+                const dy = mouse.y - p.y;
+                const d = Math.hypot(dx, dy);
+                if (d < 150 && d > 8) {{
+                  const force = p.mode === 1 ? 0.08 : -0.10 * (1 - d / 150);
+                  p.vx += (dx / d) * force;
+                  p.vy += (dy / d) * force;
+                }}
+              }}
+              p.vx *= 0.96;
+              p.vy *= 0.96;
+              if (!reduced) {{
+                p.x += p.vx + (Math.random() - 0.5) * 0.14;
+                p.y += p.vy + (Math.random() - 0.5) * 0.14;
+              }}
+              if (p.x < 0) p.x = w;
+              if (p.x > w) p.x = 0;
+              if (p.y < 0) p.y = h;
+              if (p.y > h) p.y = 0;
+
+              ctx.fillStyle = p.color;
+              const s = p.r * 1.35;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y - s * 0.85, s * 0.42, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(p.x, p.y + s * 0.55, s * 0.72, Math.PI, 0);
+              ctx.closePath();
+              ctx.fill();
+            }}
+            requestAnimationFrame(tick);
+          }}
+          tick();
+        }})();
+      </script>
+    </body>
+    </html>
+    """
+    components.html(html, height=452)
+
+
 def render_editorial_bento_home(
     date_str: str,
     pop_today: int,

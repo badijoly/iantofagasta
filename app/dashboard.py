@@ -18,7 +18,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from components import (
-    render_editorial_bento_home,
+    render_frames_in_motion_landing,
     render_living_antofagasta_city,
     render_pinned_scroll_bar,
 )
@@ -193,18 +193,16 @@ render_pinned_scroll_bar(
     ollama_active=backends["ollama"],
     gemini_active=backends["gemini"],
 )
-render_editorial_bento_home(
+render_frames_in_motion_landing(
+    logo_path=LOGO_PATH,
     date_str=str(daily_pulse["date_str"]),
     pop_today=int(daily_pulse["pop_today"]),
     pop_2024=int(beh_sum_df["total_personas"].iloc[0]),
     bahia_sst=float(sim_res["bahia_sst_c"]),
     tmax_c=float(sim_res["base_tmax_c"]),
-    uv_max=round(float(aq_daily_df["uv_index_max"].mean()) + uv_delta, 1),
     adaptation_gap_pct=float(sim_res["adaptation_gap_pct"]),
     happiness_10=float(daily_pulse["happiness_10"]),
-    happiness_pct=float(daily_pulse["happiness_pct"]),
     democracy_score=float(dem_df["value"].iloc[0]),
-    qol_score=float(dem_df[dem_df["indicator"].str.contains("Calidad de Vida")]["value"].iloc[0]),
 )
 
 st.subheader(f"📡 Pulso Diario Predictivo de Antofagasta — {daily_pulse['date_str']}")
