@@ -19,7 +19,13 @@ Abre [http://localhost:8000](http://localhost:8000) para el entorno web editoria
 
 *(Alternativa legacy en Streamlit: `uv run streamlit run app/dashboard.py`)*
 
-## Despliegue Online (GitHub + Streamlit Community Cloud)
+## Despliegue Online en Render (FastAPI + Gemini)
+El repositorio incluye el Blueprint [`render.yaml`](render.yaml) listo para desplegar la aplicación web completa:
+1. Entra a [dashboard.render.com](https://dashboard.render.com), haz clic en **New → Blueprint** y conecta tu repositorio `badijoly/iantofagasta` (rama `main`).
+2. Render detectará automáticamente `render.yaml` (`pip install -r requirements.txt` y `uvicorn web.server:app --host 0.0.0.0 --port $PORT`).
+3. Cuando te solicite la variable `GEMINI_API_KEY`, pega tu API key de Google AI Studio (opcional: si la dejas vacía, funcionará con el motor estadístico offline de DuckDB).
+
+## Despliegue Online Legacy (GitHub + Streamlit Community Cloud)
 1. Sube este repositorio a GitHub (`iantofagasta.duckdb` pesa ~36,5 MB y cumple el límite de 100 MB de GitHub).
 2. Entra a [share.streamlit.io](https://share.streamlit.io), conecta tu repositorio y selecciona:
    - **Main file path:** `app/dashboard.py`
