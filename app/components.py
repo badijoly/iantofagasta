@@ -686,9 +686,6 @@ def render_living_antofagasta_city(
             <div style="color:#94A3B8;font-size:11px;">← Norte (La Portada) · Sur (Coloso) → &nbsp;|&nbsp; ↑ Cerros · ↓ Bahía San Jorge ({bahia_sst} °C)</div>
           </div>
           <div class="hud-controls">
-            <button class="btn-hud active" onclick="setMode('morning', this)">Mañana</button>
-            <button class="btn-hud" onclick="setMode('noon', this)">Mediodía</button>
-            <button class="btn-hud" onclick="setMode('evening', this)">Tarde</button>
             <button class="btn-hud" onclick="togglePause(this)">⏸ Pausa</button>
           </div>
         </div>
@@ -700,7 +697,7 @@ def render_living_antofagasta_city(
             <span><i class="leg-dot" style="background:#F5A3FF;"></i>Demanda Social</span>
             <span><i class="leg-dot" style="background:#FB7185;"></i>Estrés Crítico</span>
           </div>
-          <span style="color:#94A3B8;">Fondo gris-azulado: 3.171 manzanas reales INE</span>
+          <span style="color:#94A3B8;">Escala: 1s = 10 min · Velocidad Censo 2024 (Auto 32 · Bus 18 · Peatón/Bici 8 km/h)</span>
         </div>
       </div>
 
@@ -712,7 +709,6 @@ def render_living_antofagasta_city(
           const ctx = canvas.getContext('2d');
           let w = 0, h = 0;
           let paused = false;
-          let timePhase = 'morning';
           let t = 0;
           const mouse = {{ x: -999, y: -999, active: false }};
 
@@ -731,13 +727,6 @@ def render_living_antofagasta_city(
           }});
           canvas.addEventListener('mouseleave', () => {{ mouse.active = false; }});
 
-          window.setMode = function(m, btn) {{
-            timePhase = m;
-            document.querySelectorAll('.hud-controls .btn-hud').forEach((b, idx) => {{
-              if (idx < 3) b.classList.remove('active');
-            }});
-            btn.classList.add('active');
-          }};
           window.togglePause = function(btn) {{
             paused = !paused;
             btn.textContent = paused ? '▶ Reanudar' : '⏸ Pausa';
@@ -755,15 +744,21 @@ def render_living_antofagasta_city(
             return [sx, sy];
           }}
 
-          // Spawn 180 citizens traveling between REAL Antofagasta census blocks
+          // Spawn 180 citizens with interpretable speeds proportional to Censo 2024 transport modes:
+          // City N-S span ≈ 34 km. Time-lapse scale: 1s = 10 min (600s) at 60 fps.
+          // Bus (52%, ~18 km/h -> 3 km/10min -> ~0.00147 norm/frame)
+          // Car (24%, ~32 km/h -> 5.3 km/10min -> ~0.00260 norm/frame)
+          // Walk/Bike (24%, ~8 km/h -> 1.3 km/10min -> ~0.00065 norm/frame)
           const moodColors = ['#2EF2B8', '#2EF2B8', '#FFE066', '#F5A3FF', '#FB7185'];
           const citizens = Array.from({{ length: 180 }}, (_, i) => {{
             const b1 = blocks[Math.floor(Math.random() * blocks.length)];
             const b2 = blocks[Math.floor(Math.random() * blocks.length)];
+            const rMode = Math.random();
+            const modeSpeed = rMode < 0.52 ? 0.00147 : (rMode < 0.76 ? 0.00260 : 0.00065);
             return {{
               nx: b1[0], ny: b1[1],
               tx: b2[0], ty: b2[1],
-              speed: 0.0012 + Math.random() * 0.0022,
+              speed: modeSpeed * (0.85 + Math.random() * 0.30),
               size: 2.3 + Math.random() * 1.2,
               color: moodColors[i % moodColors.length]
             }};
@@ -822,7 +817,6 @@ def render_living_antofagasta_city(
             }}
 
             // 3. Move & draw 180 citizens (colored strictly by wellbeing / civic mood)
-            const speedMult = timePhase === 'noon' ? 1.45 : (timePhase === 'evening' ? 0.85 : 1.1);
             for (const c of citizens) {{
               if (!paused) {{
                 const dx = c.tx - c.nx;
@@ -833,8 +827,8 @@ def render_living_antofagasta_city(
                   c.tx = nextB[0];
                   c.ty = nextB[1];
                 }} else {{
-                  c.nx += (dx / dist) * c.speed * speedMult;
-                  c.ny += (dy / dist) * c.speed * speedMult;
+                  c.nx += (dx / dist) * c.speed;
+                  c.ny += (dy / dist) * c.speed;
                 }}
 
                 if (mouse.active) {{
