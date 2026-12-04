@@ -207,64 +207,94 @@ render_editorial_bento_home(
     qol_score=float(dem_df[dem_df["indicator"].str.contains("Calidad de Vida")]["value"].iloc[0]),
 )
 
-tab_pulse, tab0, tab_ff, tab_city, tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
-    [
-        "📡 Pulso Diario",
-        "💬 Consultor General",
-        "🔭 FeedForward Estratégico",
-        "🏙️ Ciudad Viva & Democracia",
-        "🗺️ Territorio & Manzanas",
-        "🌡️ Clima & Bahía San Jorge",
-        "👥 Adaptación Ambiental",
-        "🧠 Agentes IA & Empatía",
-        "🗳️ Electoral & Políticas",
-        "🧬 Perfil Ciudadano & Bienestar",
-    ]
+st.subheader(f"📡 Pulso Diario Predictivo de Antofagasta — {daily_pulse['date_str']}")
+st.info(daily_pulse["narrative"])
+dp1, dp2, dp3, dp4, dp5, dp6 = st.columns(6)
+dp1.metric(
+    "Población Hoy",
+    f"{daily_pulse['pop_today']:,}",
+    help="Proyección diaria desde Censo 2024 (401.096 hab. al 30/06/2024) con tasa de crecimiento comunal INE (+1,58%/año).",
+)
+dp2.metric(
+    "Nacen / Mueren Hoy",
+    f"+{daily_pulse['births_today']} / -{daily_pulse['deaths_today']}",
+    help="Estimación diaria de nacimientos (~12,1‰ anual) y defunciones (~5,5‰ anual) ajustada por estacionalidad (Estadísticas Vitales INE).",
+)
+dp3.metric(
+    "Graduados Hoy",
+    f"~{daily_pulse['graduates_today']}",
+    help="Tasa diaria de egresados de 4° Medio y titulados de educación superior en Antofagasta (MINEDUC / SIES; pico en nov-dic).",
+)
+dp4.metric(
+    "Empresas Región",
+    f"+{daily_pulse['companies_created_today']} / -{daily_pulse['companies_closed_today']}",
+    help="Creación diaria estimada ('Tu Empresa en un Día' / Registro de Empresas) vs cierres/término de giro (SII Región de Antofagasta).",
+)
+dp5.metric(
+    "Felicidad Ciudadana",
+    f"{daily_pulse['happiness_10']}/10",
+    delta=f"{daily_pulse['happiness_pct']}% feliz",
+    help="Índice de bienestar subjetivo (0–10) y % de población feliz/muy feliz (ENBIEN/IPSOS/PNUD) modulado por confort térmico y aire.",
+)
+dp6.metric(
+    "Pobreza Multidim.",
+    f"{daily_pulse['multidimensional_poverty_pct']}%",
+    delta=f"Ingresos: {daily_pulse['income_poverty_pct']}%",
+    delta_color="off",
+    help="Pobreza multidimensional en 5 dimensiones (CASEN MDSF) frente a pobreza solo por ingresos en Antofagasta.",
+)
+st.caption(
+    "📌 **Fuentes:** Censo 2024 INE (`401.096` hab.) · Estadísticas Vitales INE · MINEDUC/SIES · "
+    "Registro de Empresas / SII Región de Antofagasta · ENBIEN / CASEN MDSF · Open-Meteo."
 )
 
-with tab_pulse:
-    st.subheader(f"📡 Pulso Diario Predictivo de Antofagasta — {daily_pulse['date_str']}")
-    st.info(daily_pulse["narrative"])
-    dp1, dp2, dp3, dp4, dp5, dp6 = st.columns(6)
-    dp1.metric(
-        "Población Hoy",
-        f"{daily_pulse['pop_today']:,}",
-        help="Proyección diaria desde Censo 2024 (401.096 hab. al 30/06/2024) con tasa de crecimiento comunal INE (+1,58%/año).",
-    )
-    dp2.metric(
-        "Nacen / Mueren Hoy",
-        f"+{daily_pulse['births_today']} / -{daily_pulse['deaths_today']}",
-        help="Estimación diaria de nacimientos (~12,1‰ anual) y defunciones (~5,5‰ anual) ajustada por estacionalidad (Estadísticas Vitales INE).",
-    )
-    dp3.metric(
-        "Graduados Hoy",
-        f"~{daily_pulse['graduates_today']}",
-        help="Tasa diaria de egresados de 4° Medio y titulados de educación superior en Antofagasta (MINEDUC / SIES; pico en nov-dic).",
-    )
-    dp4.metric(
-        "Empresas Región",
-        f"+{daily_pulse['companies_created_today']} / -{daily_pulse['companies_closed_today']}",
-        help="Creación diaria estimada ('Tu Empresa en un Día' / Registro de Empresas) vs cierres/término de giro (SII Región de Antofagasta).",
-    )
-    dp5.metric(
-        "Felicidad Ciudadana",
-        f"{daily_pulse['happiness_10']}/10",
-        delta=f"{daily_pulse['happiness_pct']}% feliz",
-        help="Índice de bienestar subjetivo (0–10) y % de población feliz/muy feliz (ENBIEN/IPSOS/PNUD) modulado por confort térmico y aire.",
-    )
-    dp6.metric(
-        "Pobreza Multidim.",
-        f"{daily_pulse['multidimensional_poverty_pct']}%",
-        delta=f"Ingresos: {daily_pulse['income_poverty_pct']}%",
-        delta_color="off",
-        help="Pobreza multidimensional en 5 dimensiones (CASEN MDSF) frente a pobreza solo por ingresos en Antofagasta.",
-    )
-    st.caption(
-        "📌 **Fuentes:** Censo 2024 INE (`401.096` hab.) · Estadísticas Vitales INE · MINEDUC/SIES · "
-        "Registro de Empresas / SII Región de Antofagasta · ENBIEN / CASEN MDSF · Open-Meteo."
-    )
+st.divider()
 
-with tab0:
+# Module Navbar (each module as a dedicated button — no hidden/truncated tabs)
+MODULES = [
+    ("consultor", "💬 Consultor General", "Preguntas abiertas, segmentación multi-criterio, condiciones y futurología hasta 2050."),
+    ("feedforward", "🔭 FeedForward Estratégico", "Cruce prospectivo con ERI, EMRA, ERD, ECLP 2050 y Corredor Bioceánico de Capricornio."),
+    ("ciudad_viva", "🏙️ Ciudad Viva & Democracia", "Simulación animada sobre 3.171 manzanas reales y termómetro democrático de Antofagasta."),
+    ("territorio", "🗺️ Territorio & Manzanas", "Distribución espacial de agentes sintéticos, manzanas censales y equipamiento urbano."),
+    ("clima", "🌡️ Clima & Bahía San Jorge", "Histórico ERA5 (2000–2026) vs pronóstico Verano 2026–2027 y temperatura del mar."),
+    ("adaptacion", "👥 Adaptación Ambiental", "Brechas de adaptación térmica, estrés ambiental y palancas de política pública."),
+    ("empatia", "🧠 Agentes IA & Empatía", "Mapas de empatía por macrozona/quintil y Focus Group sintético multi-macrozona."),
+    ("electoral", "🗳️ Electoral & Políticas", "Proyección de aprobación, rechazo y participación por circunscripción SERVEL."),
+    ("perfil", "🧬 Perfil Ciudadano & Bienestar", "Microdatos Censo 2024, calidad del aire/UV, felicidad y pobreza multisistémica."),
+]
+
+if "active_module" not in st.session_state:
+    st.session_state["active_module"] = "consultor"
+
+st.markdown("#### 🧭 Módulos de Exploración y Simulación")
+nav_row1 = st.columns(5)
+for idx, (mod_id, mod_label, _) in enumerate(MODULES[:5]):
+    is_sel = st.session_state["active_module"] == mod_id
+    if nav_row1[idx].button(mod_label, key=f"nav_{mod_id}", type="primary" if is_sel else "secondary", width="stretch"):
+        st.session_state["active_module"] = mod_id
+        st.rerun()
+
+nav_row2 = st.columns(4)
+for idx, (mod_id, mod_label, _) in enumerate(MODULES[5:]):
+    is_sel = st.session_state["active_module"] == mod_id
+    if nav_row2[idx].button(mod_label, key=f"nav_{mod_id}", type="primary" if is_sel else "secondary", width="stretch"):
+        st.session_state["active_module"] = mod_id
+        st.rerun()
+
+active_mod = st.session_state["active_module"]
+active_meta = next(m for m in MODULES if m[0] == active_mod)
+st.markdown(
+    f"""
+    <div style="background:#1C1C1C;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:16px 22px;margin:12px 0 16px 0;">
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.10em;text-transform:uppercase;color:#2EF2B8;">Módulo Activo</div>
+      <div style="font-family:'Instrument Serif',Georgia,serif;font-size:28px;color:#FFFFFF;line-height:1.15;margin-top:2px;">{active_meta[1]}</div>
+      <div style="font-size:13px;color:#A3A3A3;margin-top:4px;">{active_meta[2]}</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+if active_mod == "consultor":
     st.subheader("💬 Consultor General de Comportamiento Colectivo y Futurología (IAntofagasta)")
     st.caption(
         "Describe cualquier situación política, económica, comunitaria, sociológica o urbana. "
@@ -364,7 +394,7 @@ with tab0:
             st.markdown(formatted)
             st.session_state["futures_chat_history"].append({"role": "assistant", "content": formatted})
 
-with tab_ff:
+elif active_mod == "feedforward":
     st.subheader("🔭 FeedForward Estratégico — Prospectiva de Antofagasta")
     st.caption(
         "Cruza los datos reales del gemelo digital con la Estrategia Regional de Innovación (ERI), "
@@ -461,7 +491,7 @@ with tab_ff:
             for a_item in ff_rep.feedforward_actions:
                 st.write(f"- {a_item}")
 
-with tab_city:
+elif active_mod == "ciudad_viva":
     st.subheader("🏙️ Ciudad Viva & Salud Democrática de Antofagasta")
     render_living_antofagasta_city(
         manzanas_df=manzanas_df,
@@ -489,7 +519,7 @@ with tab_city:
         },
     )
 
-with tab1:
+elif active_mod == "territorio":
     c1, c2, c3, c4 = st.columns(4)
     c1.metric(
         "Manzanas con Población",
@@ -536,7 +566,7 @@ with tab1:
         "Equipamiento urbano (salud, áreas verdes y refugios) OpenStreetMap Overpass API · Microsimulación espacial IPF IAntofagasta."
     )
 
-with tab2:
+elif active_mod == "clima":
     st.subheader("Comparación Histórica de Veranos (DJF 2000–2026) vs Pronóstico 2026–2027 (El Niño)")
     fig_clim = go.Figure()
     hist_only = climate_sum_df[climate_sum_df["source"] == "ERA5_Historical"]
@@ -636,7 +666,7 @@ with tab2:
         "(Open-Meteo Seasonal API con corrección de sesgo costero y anomalía El Niño según Dirección Meteorológica de Chile - DMC)."
     )
 
-with tab3:
+elif active_mod == "adaptacion":
     k0, k1, k2, k3, k4 = st.columns(5)
     k0.metric(
         "Período Simulado",
@@ -746,7 +776,7 @@ with tab3:
         "Accesibilidad espacial a salud y áreas verdes vía OpenStreetMap · Clima histórico ERA5 y pronóstico Verano 2026–2027 (Open-Meteo / DMC)."
     )
 
-with tab4:
+elif active_mod == "empatia":
     st.subheader("Generador de Mapas de Empatía por Segmento Territorial")
     c_sel1, c_sel2, c_sel3 = st.columns(3)
     sel_mz = c_sel1.selectbox("Macrozona", sorted(sim_agents["macrozona"].unique()))
@@ -816,7 +846,7 @@ with tab4:
         ]
         st.dataframe(pd.DataFrame(fg_rows), use_container_width=True)
 
-with tab5:
+elif active_mod == "electoral":
     st.subheader("🗳️ Simulación Electoral y Respuesta a Políticas Públicas (SERVEL + IPF)")
     p_col1, p_col2 = st.columns(2)
     pol_name = p_col1.text_input(
@@ -924,7 +954,7 @@ with tab5:
         "Población sintética IPF (INE Censo 2024 + CASEN) · Modelo de utilidad y saliencia territorial IAntofagasta."
     )
 
-with tab6:
+elif active_mod == "perfil":
     st.subheader("🧬 Comportamiento Ciudadano, Movilidad, Conectividad y Calidad del Aire")
     b = beh_sum_df.iloc[0]
     b1, b2, b3, b4 = st.columns(4)
