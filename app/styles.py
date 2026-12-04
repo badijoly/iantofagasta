@@ -1,8 +1,8 @@
 """Design Engineering CSS & Plotly Theme for IAntofagasta.
 
-Informed by Emil Kowalski's Design Engineering principles (custom easing,
-active press feedback, subtle borders, tabular numerals) and Impeccable's
-Operate-mode restraint & hierarchy.
+Visual tokens inspired by the Figma Sales Dashboard (#242424 canvas, #1C1C1C cards,
+Poppins typography, #2EF2B8 mint, #FFE066 gold, #F5A3FF orchid) combined with
+Emil Kowalski's Design Engineering micro-interactions and Ink Fill.
 """
 
 from __future__ import annotations
@@ -12,20 +12,22 @@ import streamlit as st
 
 CUSTOM_CSS = """
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 
   :root {
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    --bg-surface: #121826;
-    --bg-elevated: #172033;
+    --bg-canvas: #242424;
+    --bg-surface: #1C1C1C;
+    --bg-elevated: #2A2A2A;
     --border-subtle: rgba(255, 255, 255, 0.08);
-    --border-accent: rgba(34, 211, 238, 0.32);
-    --accent-cyan: #22D3EE;
-    --accent-amber: #F59E0B;
+    --border-accent: rgba(46, 242, 184, 0.40);
+    --accent-mint: #2EF2B8;
+    --accent-gold: #FFE066;
+    --accent-orchid: #F5A3FF;
   }
 
   html, body, [class*="css"] {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -35,11 +37,11 @@ CUSTOM_CSS = """
     font-variant-numeric: tabular-nums;
   }
 
-  /* Metric cards with crisp hairline borders */
+  /* Figma-style #1C1C1C metric cards with 18px radius */
   [data-testid="stMetric"] {
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 12px;
+    border-radius: 18px;
     padding: 14px 16px;
     transition: border-color 180ms var(--ease-out), transform 180ms var(--ease-out);
   }
@@ -47,31 +49,35 @@ CUSTOM_CSS = """
     border-color: var(--border-accent);
   }
   [data-testid="stMetricLabel"] {
-    font-size: 0.80rem;
+    font-size: 0.78rem;
     font-weight: 500;
-    color: #94A3B8;
-    letter-spacing: 0.01em;
+    color: #9E9E9E;
   }
   [data-testid="stMetricValue"] {
-    font-size: 1.55rem;
+    font-size: 1.48rem;
     font-weight: 700;
-    color: #F8FAFC;
+    color: #FFFFFF;
   }
 
-  /* Tactile press feedback + Ink Fill sweep on buttons (Emil Kowalski) */
+  /* Tactile press feedback + Ink Fill sweep on buttons */
   .stButton > button {
     position: relative;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px solid var(--border-subtle);
-    font-weight: 500;
-    transition: transform 120ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    font-weight: 600;
+    transition: transform 120ms var(--ease-out), border-color 160ms var(--ease-out);
+  }
+  .stButton > button[kind="primary"] {
+    background-color: var(--accent-gold);
+    color: #1A1A1A;
+    border: none;
   }
   .stButton > button::before {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(110deg, rgba(34,211,238,0.18), rgba(245,158,11,0.12));
+    background: linear-gradient(110deg, rgba(46,242,184,0.22), rgba(245,163,255,0.16));
     transform: scaleX(0);
     transform-origin: left center;
     transition: transform 240ms var(--ease-out);
@@ -80,11 +86,27 @@ CUSTOM_CSS = """
   .stButton > button:hover::before {
     transform: scaleX(1);
   }
-  .stButton > button:hover {
-    border-color: var(--border-accent);
-  }
   .stButton > button:active {
     transform: scale(0.97);
+  }
+
+  /* Refined Figma-inspired tab bar */
+  .stTabs [data-baseweb="tab-list"] {
+    gap: 6px;
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: 4px;
+  }
+  .stTabs [data-baseweb="tab"] {
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-weight: 500;
+    font-size: 0.85rem;
+    color: #9E9E9E;
+    transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+  }
+  .stTabs [aria-selected="true"] {
+    background-color: rgba(255, 224, 102, 0.14) !important;
+    color: var(--accent-gold) !important;
   }
 
   /* Pinned Scroll sticky telemetry bar */
@@ -97,15 +119,15 @@ CUSTOM_CSS = """
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 8px 16px;
+    padding: 10px 18px;
     margin-bottom: 12px;
-    background: rgba(11, 15, 23, 0.82);
+    background: rgba(28, 28, 28, 0.88);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--border-subtle);
-    border-radius: 12px;
+    border-radius: 16px;
     font-size: 0.82rem;
-    color: #CBD5E1;
+    color: #E5E5E5;
   }
   .ia-pinned-left, .ia-pinned-metrics {
     display: flex;
@@ -118,44 +140,19 @@ CUSTOM_CSS = """
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--accent-cyan);
-    box-shadow: 0 0 8px var(--accent-cyan);
+    background: var(--accent-mint);
+    box-shadow: 0 0 8px var(--accent-mint);
     display: inline-block;
   }
   .ia-sep {
-    color: #475569;
+    color: #525252;
   }
 
-  /* Refined tab bar */
-  .stTabs [data-baseweb="tab-list"] {
-    gap: 6px;
-    border-bottom: 1px solid var(--border-subtle);
-    padding-bottom: 4px;
-  }
-  .stTabs [data-baseweb="tab"] {
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-weight: 500;
-    font-size: 0.88rem;
-    color: #94A3B8;
-    transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
-  }
-  .stTabs [aria-selected="true"] {
-    background-color: rgba(34, 211, 238, 0.12) !important;
-    color: var(--accent-cyan) !important;
-  }
-
-  /* Clean expander and chat containers */
-  [data-testid="stExpander"] {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: 12px;
-  }
+  [data-testid="stExpander"],
   [data-testid="stChatMessage"] {
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 12px;
-    padding: 12px 16px;
+    border-radius: 16px;
   }
 </style>
 """
@@ -167,12 +164,13 @@ def inject_design_system() -> None:
 
 
 def style_plotly_figure(fig: go.Figure) -> go.Figure:
-    """Apply consistent dark-mode coastal-tech styling to Plotly figures."""
+    """Apply consistent Figma-inspired dark styling to Plotly figures."""
     fig.update_layout(
-        paper_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(28, 28, 28, 0.85)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="Inter, sans-serif", color="#E2E8F0", size=12),
-        title_font=dict(size=15, color="#F8FAFC"),
+        font=dict(family="Poppins, sans-serif", color="#E5E5E5", size=12),
+        title_font=dict(size=15, color="#FFFFFF"),
+        colorway=["#2EF2B8", "#FFE066", "#F5A3FF", "#8B5CF6", "#FB7185"],
         xaxis=dict(gridcolor="rgba(255,255,255,0.06)", zerolinecolor="rgba(255,255,255,0.08)"),
         yaxis=dict(gridcolor="rgba(255,255,255,0.06)", zerolinecolor="rgba(255,255,255,0.08)"),
     )

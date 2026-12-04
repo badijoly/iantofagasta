@@ -1,7 +1,8 @@
 """Modern interactive visual components for IAntofagasta:
-- Gooey Blob (SVG metaball filter) + Cursor Swarm (ambient pointer-reactive canvas)
-- Pinned Scroll Header (sticky backdrop-blurred telemetry bar + scroll progress)
-- Draggable Cards (interactive reorderable KPI deck with Ink Fill hover)
+- Pinned Scroll Header (sticky backdrop-blurred telemetry bar)
+- Gooey Blob + Cursor Swarm Hero (Figma #1C1C1C card + #2EF2B8 / #FFE066 / #F5A3FF)
+- Draggable Figma-style Vibrant KPI Cards with custom SVG Antofagasta Landmarks
+  (Ancla de Antofagasta, Torre del Reloj, La Portada, Ruinas de Huanchaca) + Ink Fill
 """
 
 from __future__ import annotations
@@ -52,19 +53,20 @@ def render_gooey_cursor_hero() -> None:
     <html>
     <head>
       <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
           background: transparent;
-          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+          font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
           overflow: hidden;
-          color: #F8FAFC;
+          color: #FFFFFF;
         }
         .hero-wrap {
           position: relative;
           width: 100%;
-          height: 150px;
-          border-radius: 16px;
-          background: radial-gradient(circle at 18% 50%, rgba(34,211,238,0.10), rgba(18,24,38,0.92) 60%);
+          height: 142px;
+          border-radius: 20px;
+          background: radial-gradient(circle at 15% 50%, rgba(46,242,184,0.10), rgba(28,28,28,0.98) 58%);
           border: 1px solid rgba(255,255,255,0.08);
           overflow: hidden;
           display: flex;
@@ -93,20 +95,20 @@ def render_gooey_cursor_hero() -> None:
           will-change: transform;
         }
         .b1 {
-          width: 66px; height: 66px;
-          background: #22D3EE;
+          width: 64px; height: 64px;
+          background: #2EF2B8;
           left: 34px; top: 28px;
           animation: orbit1 7s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
         }
         .b2 {
           width: 46px; height: 46px;
-          background: #0EA5E9;
+          background: #FFE066;
           left: 88px; top: 38px;
           animation: orbit2 5.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
         }
         .b3 {
-          width: 30px; height: 30px;
-          background: #F59E0B;
+          width: 32px; height: 32px;
+          background: #F5A3FF;
           left: 68px; top: 20px;
           animation: orbit3 6.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
         }
@@ -132,19 +134,19 @@ def render_gooey_cursor_hero() -> None:
           font-weight: 600;
           letter-spacing: 0.10em;
           text-transform: uppercase;
-          color: #22D3EE;
-          margin-bottom: 6px;
+          color: #2EF2B8;
+          margin-bottom: 5px;
         }
         .hero-title {
           font-size: 20px;
           font-weight: 700;
           line-height: 1.25;
-          color: #F8FAFC;
+          color: #FFFFFF;
         }
         .hero-sub {
-          margin-top: 6px;
-          font-size: 13px;
-          color: #94A3B8;
+          margin-top: 5px;
+          font-size: 12.5px;
+          color: #A3A3A3;
         }
         @media (prefers-reduced-motion: reduce) {
           .blob { animation: none !important; }
@@ -194,14 +196,15 @@ def render_gooey_cursor_hero() -> None:
           resize();
           window.addEventListener('resize', resize);
 
+          const colors = ['rgba(46,242,184,0.70)', 'rgba(255,224,102,0.75)', 'rgba(245,163,255,0.70)'];
           for (let i = 0; i < N; i++) {
             particles.push({
               x: Math.random() * (w || 800),
-              y: Math.random() * (h || 150),
+              y: Math.random() * (h || 142),
               vx: (Math.random() - 0.5) * 0.6,
               vy: (Math.random() - 0.5) * 0.6,
               r: 1.6 + Math.random() * 1.8,
-              color: i % 5 === 0 ? 'rgba(245,158,11,0.75)' : 'rgba(34,211,238,0.65)'
+              color: colors[i % colors.length]
             });
           }
 
@@ -250,7 +253,49 @@ def render_gooey_cursor_hero() -> None:
     </body>
     </html>
     """
-    components.html(html, height=162)
+    components.html(html, height=154)
+
+
+# Custom SVG Landmark Illustrations for Antofagasta
+SVG_ANCLA = """
+<svg viewBox="0 0 90 90" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="45" cy="18" r="7" stroke="#0F172A" stroke-width="4.5" fill="rgba(255,255,255,0.35)"/>
+  <path d="M45 25V72" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+  <path d="M29 36H61" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+  <path d="M20 53C22 66 32 74 45 74C58 74 68 66 70 53" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+  <path d="M16 57L20 50L27 55" stroke="#0F172A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M74 57L70 50L63 55" stroke="#0F172A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+"""
+
+SVG_RELOJ = """
+<svg viewBox="0 0 90 90" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M35 20L45 8L55 20H35Z" fill="#0F172A"/>
+  <rect x="31" y="20" width="28" height="58" rx="4" fill="rgba(255,255,255,0.45)" stroke="#0F172A" stroke-width="3.5"/>
+  <circle cx="45" cy="39" r="10" fill="#FFFBEB" stroke="#0F172A" stroke-width="3"/>
+  <path d="M45 39L41 33M45 39L51 42" stroke="#D97706" stroke-width="2.8" stroke-linecap="round"/>
+  <rect x="39" y="56" width="12" height="22" rx="6" fill="#0F172A" opacity="0.8"/>
+</svg>
+"""
+
+SVG_PORTADA = """
+<svg viewBox="0 0 96 90" width="88" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M12 72C26 67 68 67 86 72" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M16 70L24 24L42 18L76 22L82 70H62C60 50 53 42 46 42C39 42 33 50 32 70H16Z"
+        fill="rgba(255,255,255,0.42)" stroke="#0F172A" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M22 79C36 75 60 75 78 79" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+</svg>
+"""
+
+SVG_HUANCHACA = """
+<svg viewBox="0 0 96 90" width="88" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M12 74H84" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+  <path d="M16 74V46H30V74M35 74V34H53V74M58 74V44H80V74"
+        fill="rgba(255,255,255,0.42)" stroke="#0F172A" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M40 74V57C40 53 48 53 48 57V74" fill="#0F172A" opacity="0.8"/>
+  <path d="M65 74V58C65 55 73 55 73 58V74" fill="#0F172A" opacity="0.8"/>
+</svg>
+"""
 
 
 def render_draggable_kpi_deck(
@@ -260,48 +305,57 @@ def render_draggable_kpi_deck(
     uv_max: float,
     adaptation_gap_pct: float,
 ) -> None:
-    """Render interactive Draggable Cards with Ink Fill hover for key Antofagasta indicators."""
+    """Render Figma-inspired vibrant Draggable Cards with Antofagasta SVG landmarks + Ink Fill."""
     html = f"""
     <!DOCTYPE html>
     <html>
     <head>
       <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap');
         * {{ box-sizing: border-box; margin: 0; padding: 0; }}
         body {{
           background: transparent;
-          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-          color: #F8FAFC;
+          font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
           padding: 4px 2px;
         }}
         .deck-header {{
           font-size: 11px;
-          color: #94A3B8;
-          margin-bottom: 8px;
+          color: #A3A3A3;
+          margin-bottom: 10px;
           display: flex;
           justify-content: space-between;
+          align-items: center;
         }}
         .deck {{
           display: grid;
-          grid-template-columns: repeat(5, minmax(130px, 1fr));
-          gap: 10px;
+          grid-template-columns: repeat(4, minmax(180px, 1fr));
+          gap: 14px;
         }}
         .card {{
           position: relative;
           overflow: hidden;
-          background: #121826;
-          border: 1px solid rgba(255,255,255,0.08);
-          border-radius: 12px;
-          padding: 12px 14px;
+          border-radius: 22px;
+          padding: 16px 18px;
+          height: 126px;
           cursor: grab;
           user-select: none;
-          transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), border-color 180ms cubic-bezier(0.23, 1, 0.32, 1);
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          box-shadow: 0 12px 24px rgba(0,0,0,0.28);
+          transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1);
         }}
-        /* Ink Fill sweep on hover */
+        .c-mint {{ background: linear-gradient(135deg, #2EF2B8 0%, #19D8A2 100%); color: #0F172A; }}
+        .c-gold {{ background: linear-gradient(135deg, #FFE066 0%, #F5CE42 100%); color: #0F172A; }}
+        .c-orchid {{ background: linear-gradient(135deg, #F5A3FF 0%, #DF84F5 100%); color: #0F172A; }}
+        .c-sky {{ background: linear-gradient(135deg, #67E8F9 0%, #38BDF8 100%); color: #0F172A; }}
+
+        /* Ink Fill shimmer on hover */
         .card::before {{
           content: "";
           position: absolute;
           inset: 0;
-          background: linear-gradient(120deg, rgba(34,211,238,0.14), rgba(245,158,11,0.08));
+          background: linear-gradient(115deg, rgba(255,255,255,0.28), rgba(255,255,255,0.04));
           transform: scaleX(0);
           transform-origin: left center;
           transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
@@ -311,8 +365,8 @@ def render_draggable_kpi_deck(
           transform: scaleX(1);
         }}
         .card:hover {{
-          border-color: rgba(34,211,238,0.45);
-          transform: translateY(-2px);
+          transform: translateY(-3px);
+          box-shadow: 0 16px 30px rgba(0,0,0,0.38);
         }}
         .card:active {{
           cursor: grabbing;
@@ -320,61 +374,83 @@ def render_draggable_kpi_deck(
         }}
         .card.dragging {{
           opacity: 0.45;
-          border-style: dashed;
-          border-color: #22D3EE;
+          outline: 2px dashed #FFFFFF;
+        }}
+        .c-left {{
+          position: relative;
+          z-index: 2;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          height: 100%;
         }}
         .k-label {{
-          position: relative;
-          font-size: 11px;
-          font-weight: 500;
-          color: #94A3B8;
-          margin-bottom: 4px;
+          font-size: 12px;
+          font-weight: 600;
+          opacity: 0.85;
         }}
         .k-val {{
-          position: relative;
-          font-size: 20px;
+          font-size: 26px;
           font-weight: 700;
+          line-height: 1.1;
           font-variant-numeric: tabular-nums;
-          color: #F8FAFC;
         }}
         .k-sub {{
+          font-size: 11px;
+          font-weight: 600;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+          opacity: 0.85;
+        }}
+        .c-art {{
           position: relative;
-          font-size: 10px;
-          color: #22D3EE;
-          margin-top: 3px;
+          z-index: 2;
+          flex-shrink: 0;
+          opacity: 0.92;
+          transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+        }}
+        .card:hover .c-art {{
+          transform: scale(1.06) translateY(-2px);
         }}
       </style>
     </head>
     <body>
       <div class="deck-header">
-        <span>🖐️ <strong>Mazo Táctil Arrastrable</strong> — Arrastra cualquier tarjeta para priorizar tus indicadores</span>
-        <span>Fuente: Censo 2024 · Open-Meteo · OSM</span>
+        <span>🖐️ <strong>Iconos de Antofagasta · Tarjetas Arrastrables</strong> (Ancla · Torre del Reloj · La Portada · Huanchaca)</span>
+        <span>Censo 2024 · Open-Meteo · OSM</span>
       </div>
       <div class="deck" id="deck">
-        <div class="card" draggable="true">
-          <div class="k-label">Población Censo 2024</div>
-          <div class="k-val">{pop_2024:,}</div>
-          <div class="k-sub">Comuna CUT 02101</div>
+        <div class="card c-mint" draggable="true">
+          <div class="c-left">
+            <div class="k-label">Población Censo 2024</div>
+            <div class="k-val">{pop_2024:,}</div>
+            <div class="k-sub">El Ancla · CUT 02101</div>
+          </div>
+          <div class="c-art">{SVG_ANCLA}</div>
         </div>
-        <div class="card" draggable="true">
-          <div class="k-label">Temp. Bahía San Jorge</div>
-          <div class="k-val">{bahia_sst} °C</div>
-          <div class="k-sub">SST Marítima</div>
+        <div class="card c-gold" draggable="true">
+          <div class="c-left">
+            <div class="k-label">Temp. Aire & UV ({uv_max})</div>
+            <div class="k-val">{tmax_c} °C</div>
+            <div class="k-sub">Torre del Reloj · 2050</div>
+          </div>
+          <div class="c-art">{SVG_RELOJ}</div>
         </div>
-        <div class="card" draggable="true">
-          <div class="k-label">Temp. Aire Urbano</div>
-          <div class="k-val">{tmax_c} °C</div>
-          <div class="k-sub">Máxima Media</div>
+        <div class="card c-orchid" draggable="true">
+          <div class="c-left">
+            <div class="k-label">Bahía San Jorge (SST)</div>
+            <div class="k-val">{bahia_sst} °C</div>
+            <div class="k-sub">La Portada · Marítima</div>
+          </div>
+          <div class="c-art">{SVG_PORTADA}</div>
         </div>
-        <div class="card" draggable="true">
-          <div class="k-label">Índice UV Máximo</div>
-          <div class="k-val">{uv_max}</div>
-          <div class="k-sub">Radiación Extrema</div>
-        </div>
-        <div class="card" draggable="true">
-          <div class="k-label">Brecha Adaptación</div>
-          <div class="k-val">{adaptation_gap_pct}%</div>
-          <div class="k-sub">Estrés Crítico IPF</div>
+        <div class="card c-sky" draggable="true">
+          <div class="c-left">
+            <div class="k-label">Brecha Adaptación</div>
+            <div class="k-val">{adaptation_gap_pct}%</div>
+            <div class="k-sub">Ruinas de Huanchaca</div>
+          </div>
+          <div class="c-art">{SVG_HUANCHACA}</div>
         </div>
       </div>
 
@@ -406,4 +482,4 @@ def render_draggable_kpi_deck(
     </body>
     </html>
     """
-    components.html(html, height=122)
+    components.html(html, height=166)
