@@ -1,0 +1,20 @@
+# Python & virtual environments
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets & local OS files
+.env
+.DS_Store
+Thumbs.db
+
+# Large raw archives & local LLM weights (excluded from GitHub 100MB limit)
+Cerebro/
+data/raw/models/*.gguf
+data/raw/models/Modelfile
+data/raw/ine/*.geojson
+data/raw/custom/*
+!data/raw/custom/.gitkeep

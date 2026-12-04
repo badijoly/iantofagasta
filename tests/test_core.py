@@ -1,0 +1,118 @@
+"""Core verification tests for IAntofagasta Digital Twin."""
+
+from __future__ import annotations
+
+from datetime import date
+import duckdb
+from iantofagasta.agents.focus_group import run_synthetic_focus_group
+from iantofagasta.agents.llm_router import generate_empathy_map
+from iantofagasta.config import DUCKDB_PATH
+from iantofagasta.scenarios.custom_scenario import run_custom_scenario
+from iantofagasta.scenarios.electoral_and_policy import simulate_policy_and_electoral_response
+from iantofagasta.scenarios.futures_chat import run_futures_chat
+from iantofagasta.scenarios.heat_2026_2027 import run_heat_simulation
+
+
+def test_duckdb_tables_populated() -> None:
+    with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
+        tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
+        expected = {
+            "geo_manzanas",
+            "geo_zonas",
+            "climate_historical_daily",
+            "climate_forecast_daily",
+            "climate_summer_comparison",
+            "ref_demographics_age",
+            "ref_demographics_sex",
+            "ref_socioeconomic_quintiles",
+            "ref_macrozonas_layers",
+            "synthetic_agents",
+            "geo_urban_pois",
+            "censo2024_manzanas",
+            "censo2024_personas",
+            "censo2024_hogares",
+            "censo2024_viviendas",
+            "censo2024_behavior_summary",
+            "env_air_quality_daily",
+            "env_bahia_sanjorge_daily",
+            "geo_behavior_pois",
+        }
+        assert expected.issubset(tables)
+
+        n_manzanas = con.execute("SELECT COUNT(*), COUNT(DISTINCT MANZENT_I) FROM geo_manzanas").fetchone()
+        assert n_manzanas[0] == n_manzanas[1] == 3184
+
+        c24_pop = con.execute("SELECT SUM(n_per) FROM censo2024_manzanas").fetchone()[0]
+        assert int(c24_pop) == 401096
+
+        pop_sum = con.execute("SELECT SUM(expansion_factor) FROM synthetic_agents").fetchone()[0]
+        assert pop_sum >= 380000
+
+
+def test_heat_simulation_and_policy_impact() -> None:
+    baseline = run_heat_simulation(policy_cooling_centers=False, policy_cooling_subsidy_q1_q2=False)
+    with_policy = run_heat_simulation(policy_cooling_centers=True, policy_cooling_subsidy_q1_q2=True)
+
+    assert baseline["adaptation_gap_pct"] > with_policy["adaptation_gap_pct"]
+    assert baseline["base_tmax_c"] > 24.0
+
+
+def test_empathy_map_offline_fallback() -> None:
+    em = generate_empathy_map(
+        {
+            "macrozona": "Centro-Norte",
+            "quintil": "Q1",
+            "housing_type": "Ligera / Campamento",
+            "ac_pct": 4.0,
+            "mean_heat_vuln": 0.55,
+        },
+        backend="offline",
+    )
+    assert len(em.thinks_and_feels) >= 2
+    assert len(em.pains) >= 2
+    assert em.policy_reaction
+
+
+def test_electoral_policy_and_focus_group() -> None:
+    res = simulate_policy_and_electoral_response(health_safety_gain=0.8, household_cost_impact=0.1)
+    assert res["adult_approval_pct"] > res["adult_rejection_pct"]
+    assert len(res["by_circunscripcion"]) == 2
+
+    fg = run_synthetic_focus_group(backend="offline")
+    assert len(fg) == 5
+
+
+def test_custom_scenario_simulator() -> None:
+    rep = run_custom_scenario(
+        topic="Electrocorredor Av. Pedro Aguirre Cerda",
+        problem_statement="Congestión vial y alza de costo de traslado en sector norte",
+        time_horizon="Mediano plazo (2027–2029)",
+        backend="offline",
+    )
+    assert rep.overall_support_pct + rep.overall_concern_pct <= 105.0
+    assert len(rep.macrozona_breakdown) == 5
+    assert len(rep.key_risks) >= 2
+
+
+def test_futures_chat_multicriteria() -> None:
+    ans = run_futures_chat(
+        situation="Impacto de automatización minera y reconversión laboral en Antofagasta",
+        conditions="",
+        target_date=date(2030, 6, 1),
+        filters={"employment_formality": ["Dependiente Formal", "Independiente / Cuenta Propia"]},
+        backend="offline",
+    )
+    assert ans.subgroup_pop > 0
+    assert ans.years_ahead > 3.0
+    assert ans.behavioral_science_lens and ans.futures_projection
+
+
+def test_bahia_sanjorge_and_multiyear_env() -> None:
+    res_2035 = run_heat_simulation(
+        year_start=2034,
+        year_end=2035,
+        bahia_sst_delta_c=1.5,
+        pm10_delta_ugm3=15.0,
+    )
+    assert res_2035["year_range"] == "2034–2035"
+    assert res_2035["bahia_sst_c"] > 21.0
