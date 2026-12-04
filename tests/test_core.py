@@ -10,6 +10,7 @@ from iantofagasta.config import DUCKDB_PATH
 from iantofagasta.models.daily_pulse import compute_daily_pulse
 from iantofagasta.scenarios.custom_scenario import run_custom_scenario
 from iantofagasta.scenarios.electoral_and_policy import simulate_policy_and_electoral_response
+from iantofagasta.scenarios.feedforward import STRATEGIC_FRAMEWORKS, run_feedforward_analysis
 from iantofagasta.scenarios.futures_chat import run_futures_chat
 from iantofagasta.scenarios.heat_2026_2027 import run_heat_simulation
 
@@ -127,3 +128,15 @@ def test_daily_pulse_and_wellbeing() -> None:
     assert pulse["births_today"] > pulse["deaths_today"]
     assert pulse["companies_created_today"] > 0
     assert 0 < pulse["happiness_10"] <= 10.0
+
+
+def test_feedforward_strategic_analysis() -> None:
+    rep = run_feedforward_analysis(
+        selected_strategies=list(STRATEGIC_FRAMEWORKS.keys()),
+        custom_topics="Hidrógeno verde y puertos",
+        target_date=date(2040, 1, 1),
+        backend="offline",
+    )
+    assert rep.subgroup_pop > 0
+    assert len(rep.strategy_scores) == 5
+    assert len(rep.feedforward_actions) >= 2

@@ -28,6 +28,7 @@ from iantofagasta.agents.llm_router import check_backends, generate_empathy_map
 from iantofagasta.config import DUCKDB_PATH, ROOT_DIR
 from iantofagasta.models.daily_pulse import compute_daily_pulse
 from iantofagasta.scenarios.electoral_and_policy import simulate_policy_and_electoral_response
+from iantofagasta.scenarios.feedforward import STRATEGIC_FRAMEWORKS, run_feedforward_analysis
 from iantofagasta.scenarios.futures_chat import filter_synthetic_subgroup, run_futures_chat
 from iantofagasta.scenarios.heat_2026_2027 import run_heat_simulation
 
@@ -187,13 +188,35 @@ render_pinned_scroll_bar(
     gemini_active=backends["gemini"],
 )
 render_gooey_cursor_hero()
+render_draggable_kpi_deck(
+    pop_2024=int(beh_sum_df["total_personas"].iloc[0]),
+    bahia_sst=float(sim_res["bahia_sst_c"]),
+    tmax_c=float(sim_res["base_tmax_c"]),
+    uv_max=round(float(aq_daily_df["uv_index_max"].mean()) + uv_delta, 1),
+    adaptation_gap_pct=float(sim_res["adaptation_gap_pct"]),
+)
 
 daily_pulse = compute_daily_pulse(
     current_tmax_c=float(sim_res["base_tmax_c"]),
     current_pm10=float(aq_daily_df["pm10_mean"].mean()) + pm10_delta,
 )
-with st.container():
-    st.markdown(f"#### 📡 Pulso Diario Predictivo de Antofagasta — `{daily_pulse['date_str']}`")
+
+tab_pulse, tab0, tab_ff, tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+    [
+        "📡 Pulso Diario",
+        "💬 Consultor General",
+        "🔭 FeedForward Estratégico",
+        "🗺️ Territorio & Manzanas",
+        "🌡️ Clima & Bahía San Jorge",
+        "👥 Adaptación Ambiental",
+        "🧠 Agentes IA & Empatía",
+        "🗳️ Electoral & Políticas",
+        "🧬 Perfil Ciudadano & Bienestar",
+    ]
+)
+
+with tab_pulse:
+    st.subheader(f"📡 Pulso Diario Predictivo de Antofagasta — {daily_pulse['date_str']}")
     st.info(daily_pulse["narrative"])
     dp1, dp2, dp3, dp4, dp5, dp6 = st.columns(6)
     dp1.metric(
@@ -229,26 +252,10 @@ with st.container():
         delta_color="off",
         help="Pobreza multidimensional en 5 dimensiones (CASEN MDSF) frente a pobreza solo por ingresos en Antofagasta.",
     )
-
-render_draggable_kpi_deck(
-    pop_2024=int(beh_sum_df["total_personas"].iloc[0]),
-    bahia_sst=float(sim_res["bahia_sst_c"]),
-    tmax_c=float(sim_res["base_tmax_c"]),
-    uv_max=round(float(aq_daily_df["uv_index_max"].mean()) + uv_delta, 1),
-    adaptation_gap_pct=float(sim_res["adaptation_gap_pct"]),
-)
-
-tab0, tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
-    [
-        "💬 Chat & Futurología",
-        "🗺️ Territorio & Manzanas",
-        "🌡️ Clima Histórico & Verano 2026–2027",
-        "👥 Adaptación al Calor (Caso Base)",
-        "🧠 Agentes IA & Mapas de Empatía",
-        "🗳️ Simulador Electoral & Políticas Públicas",
-        "🧬 Perfil Ciudadano & Ambiente",
-    ]
-)
+    st.caption(
+        "📌 **Fuentes:** Censo 2024 INE (`401.096` hab.) · Estadísticas Vitales INE · MINEDUC/SIES · "
+        "Registro de Empresas / SII Región de Antofagasta · ENBIEN / CASEN MDSF · Open-Meteo."
+    )
 
 with tab0:
     st.subheader("💬 Consultor General de Comportamiento Colectivo y Futurología (IAntofagasta)")
@@ -349,6 +356,103 @@ with tab0:
             )
             st.markdown(formatted)
             st.session_state["futures_chat_history"].append({"role": "assistant", "content": formatted})
+
+with tab_ff:
+    st.subheader("🔭 FeedForward Estratégico — Prospectiva de Antofagasta")
+    st.caption(
+        "Cruza los datos reales del gemelo digital con la Estrategia Regional de Innovación (ERI), "
+        "EMRA, ERD, Estrategia Climática de Largo Plazo de Chile (ECLP 2050) y el Corredor Bioceánico de Capricornio."
+    )
+
+    with st.expander("🎛️ Filtros Demográficos del Subgrupo para FeedForward (opcional)", expanded=False):
+        ff1, ff2, ff3, ff4 = st.columns(4)
+        ff_mz = ff1.multiselect("Macrozona (FF)", sorted(agents_df["macrozona"].unique()), key="ff_mz")
+        ff_age = ff2.multiselect("Tramo Etario (FF)", sorted(agents_df["age_group"].unique()), key="ff_age")
+        ff_sex = ff3.multiselect("Género (FF)", sorted(agents_df["sex"].unique()), key="ff_sex")
+        ff_q = ff4.multiselect("Quintil (FF)", ["Q1", "Q2", "Q3", "Q4", "Q5"], key="ff_q")
+        ff5, ff6, ff7 = st.columns(3)
+        ff_emp = ff5.multiselect("Formalidad Laboral (FF)", sorted(agents_df["employment_formality"].unique()), key="ff_emp")
+        ff_edu = ff6.multiselect("Nivel Educacional (FF)", sorted(agents_df["education_level"].unique()), key="ff_edu")
+        ff_hh = ff7.multiselect("Composición Familiar (FF)", sorted(agents_df["household_type"].unique()), key="ff_hh")
+
+    ff_filters = {
+        "macrozona": ff_mz,
+        "age_group": ff_age,
+        "sex": ff_sex,
+        "quintil": ff_q,
+        "employment_formality": ff_emp,
+        "education_level": ff_edu,
+        "household_type": ff_hh,
+    }
+
+    sel_strategies = st.multiselect(
+        "📜 Estrategias a cruzar",
+        options=list(STRATEGIC_FRAMEWORKS.keys()),
+        default=list(STRATEGIC_FRAMEWORKS.keys()),
+        help="Selecciona una o más estrategias oficiales para evaluar alineamiento, sinergias y fricción ciudadana.",
+    )
+    ff_c1, ff_c2, ff_c3 = st.columns([2, 1, 1])
+    ff_topics = ff_c1.text_input(
+        "📝 Tópicos adicionales a incorporar (opcional)",
+        placeholder="Ej: Hidrógeno verde, congestión portuaria, reconversión de pymes, vivienda en altura...",
+        help="Agrega temas específicos para cruzarlos con las estrategias seleccionadas.",
+    )
+    ff_date = ff_c2.date_input(
+        "📅 Fecha prospectiva objetivo",
+        value=date(2035, 1, 1),
+        min_value=date(2026, 12, 3),
+        max_value=date(2050, 12, 31),
+        key="ff_date",
+    )
+    ff_backend = ff_c3.selectbox("🤖 Motor IA (FF)", ["auto", "ollama", "gemini", "offline"], key="ff_backend")
+
+    if st.button("Ejecutar Análisis FeedForward", type="primary"):
+        with st.spinner("Cruzando estrategias regionales/nacionales con población sintética IPF..."):
+            ff_rep = run_feedforward_analysis(
+                selected_strategies=sel_strategies,
+                custom_topics=ff_topics,
+                target_date=ff_date,
+                filters=ff_filters,
+                backend=ff_backend,
+            )
+
+        st.info(
+            f"**Motor:** `{ff_rep.backend_used}` · **Fecha objetivo:** `{ff_rep.target_date}` (`+{ff_rep.years_ahead} años`) · "
+            f"**Subgrupo:** `{ff_rep.subgroup_pop:,} hab.` (`{ff_rep.subgroup_share_pct}%`)"
+        )
+        fm1, fm2, fm3 = st.columns(3)
+        fm1.metric("Alineamiento Estratégico", f"{ff_rep.alignment_score}%", help="Preparación estructural del subgrupo frente a las estrategias.")
+        fm2.metric("Riesgo de Fricción Social", f"{ff_rep.social_friction_risk_pct}%", help="Probabilidad de tensión territorial o brecha de adopción.")
+        fm3.metric("Estrategias Cruzadas", f"{len(ff_rep.selected_strategies)}", help="Marcos estratégicos evaluados simultáneamente.")
+
+        st.markdown(f"**Diagnóstico Prospectivo FeedForward:** {ff_rep.strategic_diagnosis}")
+
+        if ff_rep.strategy_scores:
+            df_ff = pd.DataFrame(ff_rep.strategy_scores)
+            fig_ff = px.bar(
+                df_ff,
+                x="strategy",
+                y=["readiness_pct", "friction_risk_pct"],
+                barmode="group",
+                title=f"Preparación vs Riesgo de Fricción por Estrategia ({ff_rep.target_date})",
+                labels={"value": "Porcentaje (%)", "strategy": "Estrategia", "variable": "Indicador"},
+            )
+            add_source_footer(fig_ff, "ERI · EMRA · ERD · ECLP 2050 · Corredor Bioceánico + Censo 2024 / CASEN.")
+            st.plotly_chart(fig_ff, width="stretch")
+
+        fc1, fc2, fc3 = st.columns(3)
+        with fc1:
+            st.markdown("**🤝 Sinergias**")
+            for s_item in ff_rep.synergies:
+                st.write(f"- {s_item}")
+        with fc2:
+            st.markdown("**⚠️ Tensiones y Brechas**")
+            for t_item in ff_rep.tensions_and_gaps:
+                st.write(f"- {t_item}")
+        with fc3:
+            st.markdown("**🧭 Acciones Anticipatorias**")
+            for a_item in ff_rep.feedforward_actions:
+                st.write(f"- {a_item}")
 
 with tab1:
     c1, c2, c3, c4 = st.columns(4)
