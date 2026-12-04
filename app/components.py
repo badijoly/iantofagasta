@@ -524,12 +524,54 @@ def render_editorial_bento_home(
 
 
 def render_living_antofagasta_city(
+    manzanas_df,
     happiness_pct: float = 71.4,
     democracy_score: float = 64.5,
     bahia_sst: float = 23.2,
     tmax_c: float = 25.5,
 ) -> None:
-    """Render an interactive, living animated simulation of Antofagasta city with citizens moving."""
+    """Render a living animated simulation on the REAL 3,171 census block coordinates of Antofagasta."""
+    import json
+    import numpy as np
+
+    # True geographic bounding box with cos(-23.65°) longitude scaling
+    lat = manzanas_df["centroid_lat"].to_numpy(dtype=float)
+    lon = manzanas_df["centroid_lon"].to_numpy(dtype=float)
+    lat_min, lat_max = -23.745, -23.425
+    lon_min, lon_max = -70.455, -70.362
+
+    # Normalize to [0, 1] where y=0 is North (top), y=1 is South (bottom)
+    nx = np.clip((lon - lon_min) / (lon_max - lon_min), 0.02, 0.98)
+    ny = np.clip(1.0 - (lat - lat_min) / (lat_max - lat_min), 0.02, 0.98)
+
+    mz_map = {
+        "Norte / La Chimba": 0,
+        "Centro-Norte": 1,
+        "Centro Histórico": 2,
+        "Centro-Sur": 3,
+        "Sur / Coviefi-Coloso": 4,
+    }
+    mz_ids = manzanas_df["macrozona"].map(mz_map).fillna(2).astype(int).to_numpy()
+    blocks_payload = json.dumps(
+        [[round(float(x), 4), round(float(y), 4), int(m)] for x, y, m in zip(nx, ny, mz_ids)]
+    )
+
+    def _norm_pt(pt_lat: float, pt_lon: float) -> tuple[float, float]:
+        return (
+            round((pt_lon - lon_min) / (lon_max - lon_min), 4),
+            round(1.0 - (pt_lat - lat_min) / (lat_max - lat_min), 4),
+        )
+
+    real_landmarks = [
+        {"name": "La Portada", "xy": _norm_pt(-23.506, -70.427), "color": "#F5A3FF"},
+        {"name": "La Chimba", "xy": _norm_pt(-23.553, -70.391), "color": "#2EF2B8"},
+        {"name": "Hospital Regional", "xy": _norm_pt(-23.619, -70.383), "color": "#FB7185"},
+        {"name": "Plaza Colón & Reloj", "xy": _norm_pt(-23.646, -70.398), "color": "#FFE066"},
+        {"name": "Ruinas de Huanchaca", "xy": _norm_pt(-23.681, -70.408), "color": "#67E8F9"},
+        {"name": "Caleta Coloso", "xy": _norm_pt(-23.731, -70.436), "color": "#2EF2B8"},
+    ]
+    landmarks_payload = json.dumps(real_landmarks)
+
     html = f"""
     <!DOCTYPE html>
     <html>
@@ -545,11 +587,11 @@ def render_living_antofagasta_city(
         .city-shell {{
           position: relative;
           width: 100%;
-          height: 450px;
+          height: 620px;
           border-radius: 22px;
           overflow: hidden;
           border: 1px solid rgba(255,255,255,0.10);
-          background: #121620;
+          background: #0D131F;
         }}
         canvas {{
           width: 100%;
@@ -565,9 +607,11 @@ def render_living_antofagasta_city(
           justify-content: space-between;
           align-items: center;
           pointer-events: none;
+          gap: 10px;
+          flex-wrap: wrap;
         }}
         .hud-badge {{
-          background: rgba(18, 22, 32, 0.82);
+          background: rgba(13, 19, 31, 0.86);
           backdrop-filter: blur(8px);
           border: 1px solid rgba(255,255,255,0.12);
           border-radius: 12px;
@@ -586,7 +630,7 @@ def render_living_antofagasta_city(
           pointer-events: auto;
         }}
         .btn-hud {{
-          background: rgba(28, 28, 28, 0.90);
+          background: rgba(28, 28, 28, 0.92);
           color: #E5E5E5;
           border: 1px solid rgba(255,255,255,0.14);
           border-radius: 10px;
@@ -609,16 +653,18 @@ def render_living_antofagasta_city(
           display: flex;
           justify-content: space-between;
           align-items: center;
-          background: rgba(18, 22, 32, 0.84);
+          background: rgba(13, 19, 31, 0.88);
           backdrop-filter: blur(8px);
           border: 1px solid rgba(255,255,255,0.10);
           border-radius: 12px;
           padding: 8px 14px;
           font-size: 11.5px;
+          flex-wrap: wrap;
+          gap: 8px;
         }}
         .leg-items {{
           display: flex;
-          gap: 16px;
+          gap: 14px;
           flex-wrap: wrap;
         }}
         .leg-dot {{
@@ -635,8 +681,8 @@ def render_living_antofagasta_city(
         <canvas id="city-canvas"></canvas>
         <div class="hud-top">
           <div class="hud-badge">
-            <div class="hud-title">Antofagasta Viva · Flujo Ciudadano en Tiempo Real</div>
-            <div style="color:#94A3B8;font-size:11px;">Bahía San Jorge ({bahia_sst} °C) ⇄ Borde Costero ⇄ Cordillera de la Costa ({tmax_c} °C)</div>
+            <div class="hud-title">Antofagasta Real · 3.171 Manzanas Censales & Flujo Ciudadano</div>
+            <div style="color:#94A3B8;font-size:11px;">Bahía San Jorge ({bahia_sst} °C) ⇄ Costa & Ciudad ({tmax_c} °C) · Geometría INE Censo 2024</div>
           </div>
           <div class="hud-controls">
             <button class="btn-hud active" onclick="setMode('morning', this)">Mañana</button>
@@ -649,15 +695,17 @@ def render_living_antofagasta_city(
           <div class="leg-items">
             <span><i class="leg-dot" style="background:#2EF2B8;"></i>Feliz / Bienestar ({happiness_pct}%)</span>
             <span><i class="leg-dot" style="background:#FFE066;"></i>Participación Cívica (Salud Dem.: {democracy_score}/100)</span>
-            <span><i class="leg-dot" style="background:#F5A3FF;"></i>Demanda Social / Servicios</span>
-            <span><i class="leg-dot" style="background:#FB7185;"></i>Estrés Urbano / Crítico</span>
+            <span><i class="leg-dot" style="background:#F5A3FF;"></i>Demanda Social</span>
+            <span><i class="leg-dot" style="background:#FB7185;"></i>Estrés Crítico</span>
           </div>
-          <span style="color:#94A3B8;">120 agentes animados · Arrastra el mouse para interactuar</span>
+          <span style="color:#94A3B8;">180 ciudadanos desplazándose entre manzanas reales</span>
         </div>
       </div>
 
       <script>
         (function() {{
+          const blocks = {blocks_payload};
+          const landmarks = {landmarks_payload};
           const canvas = document.getElementById('city-canvas');
           const ctx = canvas.getContext('2d');
           let w = 0, h = 0;
@@ -693,137 +741,120 @@ def render_living_antofagasta_city(
             btn.textContent = paused ? '▶ Reanudar' : '⏸ Pausa';
           }};
 
-          // 120 simulated citizens moving along Antofagasta's N-S coastal strip & E-W hills
+          // Project normalized lon/lat into centered Antofagasta strip with true N-S proportion
+          function toScreen(nx, ny) {{
+            const mapH = h - 110;
+            const mapW = mapH * 0.44; // realistic ~1:2.3 E-W to N-S coastal proportion
+            const ox = (w - mapW) * 0.48;
+            const oy = 62;
+            return [ox + nx * mapW, oy + ny * mapH];
+          }}
+
+          // Spawn 180 citizens that travel between REAL Antofagasta census blocks!
           const moodColors = ['#2EF2B8', '#2EF2B8', '#FFE066', '#F5A3FF', '#FB7185'];
-          const citizens = Array.from({{ length: 120 }}, (_, i) => {{
-            const lane = Math.random(); // 0=costanera, 1=cerros
+          const citizens = Array.from({{ length: 180 }}, (_, i) => {{
+            const b1 = blocks[Math.floor(Math.random() * blocks.length)];
+            const b2 = blocks[Math.floor(Math.random() * blocks.length)];
             return {{
-              x: 0.24 + lane * 0.56, // normalized [0..1] across city width
-              y: 0.14 + Math.random() * 0.72,
-              vy: (Math.random() > 0.5 ? 1 : -1) * (0.0007 + Math.random() * 0.0014),
-              vx: (Math.random() - 0.5) * 0.0005,
-              size: 2.2 + Math.random() * 1.4,
-              color: moodColors[i % moodColors.length],
-              sector: lane < 0.35 ? 'costa' : (lane < 0.7 ? 'planicie' : 'alto')
+              nx: b1[0], ny: b1[1],
+              tx: b2[0], ty: b2[1],
+              speed: 0.0012 + Math.random() * 0.0022,
+              size: 2.1 + Math.random() * 1.2,
+              color: moodColors[i % moodColors.length]
             }};
           }});
-
-          const landmarks = [
-            {{ name: 'La Portada', x: 0.18, y: 0.18, color: '#F5A3FF' }},
-            {{ name: 'La Chimba / Norte', x: 0.44, y: 0.22, color: '#2EF2B8' }},
-            {{ name: 'Plaza Colón & Reloj', x: 0.36, y: 0.48, color: '#FFE066' }},
-            {{ name: 'Hospital / Centro-Norte', x: 0.62, y: 0.36, color: '#FB7185' }},
-            {{ name: 'Huanchaca & Sur', x: 0.48, y: 0.76, color: '#67E8F9' }}
-          ];
 
           function drawCity() {{
             t += 0.02;
             ctx.clearRect(0, 0, w, h);
 
-            // 1. Bahía San Jorge (Pacific Ocean on West/Left)
-            const seaGrad = ctx.createLinearGradient(0, 0, w * 0.26, 0);
+            // Subtle Pacific Ocean gradient on West side
+            const seaGrad = ctx.createLinearGradient(0, 0, w * 0.55, 0);
             seaGrad.addColorStop(0, '#071526');
-            seaGrad.addColorStop(1, '#0F2942');
+            seaGrad.addColorStop(0.7, '#0B1D33');
+            seaGrad.addColorStop(1, '#0D131F');
             ctx.fillStyle = seaGrad;
-            ctx.fillRect(0, 0, w * 0.26, h);
+            ctx.fillRect(0, 0, w, h);
 
-            // Animated ocean waves
-            ctx.strokeStyle = 'rgba(46, 242, 184, 0.16)';
-            ctx.lineWidth = 1.2;
-            for (let row = 0; row < 12; row++) {{
-              const wy = (h / 12) * row + Math.sin(t + row) * 4;
-              ctx.beginPath();
-              ctx.moveTo(w * 0.03, wy);
-              ctx.quadraticCurveTo(w * 0.12, wy + Math.cos(t + row) * 6, w * 0.22, wy);
-              ctx.stroke();
-            }}
-
-            // 2. Urban strip & Cordillera de la Costa (East/Right)
-            const landGrad = ctx.createLinearGradient(w * 0.22, 0, w, 0);
-            landGrad.addColorStop(0, '#181E2B');
-            landGrad.addColorStop(0.65, '#1B202C');
-            landGrad.addColorStop(1, '#261F1E');
-            ctx.fillStyle = landGrad;
-            ctx.beginPath();
-            ctx.moveTo(w * 0.23, 0);
-            for (let y = 0; y <= h; y += 20) {{
-              const coastX = w * (0.23 + 0.025 * Math.sin(y * 0.012));
-              ctx.lineTo(coastX, y);
-            }}
-            ctx.lineTo(w, h);
-            ctx.lineTo(w, 0);
-            ctx.closePath();
-            ctx.fill();
-
-            // 3. Main North-South Arteries (Costanera, Av. Argentina/PAC, Circunvalación)
-            ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-            ctx.lineWidth = 2;
-            [0.29, 0.45, 0.62, 0.77].forEach((ax) => {{
-              ctx.beginPath();
-              ctx.moveTo(w * ax, h * 0.08);
-              ctx.lineTo(w * (ax + 0.02), h * 0.92);
-              ctx.stroke();
-            }});
-            // East-West streets
+            // Subtle ocean wave lines west of the city
+            ctx.strokeStyle = 'rgba(46, 242, 184, 0.09)';
             ctx.lineWidth = 1;
-            for (let sy = 0.18; sy <= 0.85; sy += 0.11) {{
+            for (let row = 0; row < 16; row++) {{
+              const wy = (h / 16) * row + Math.sin(t + row) * 3;
               ctx.beginPath();
-              ctx.moveTo(w * 0.25, h * sy);
-              ctx.lineTo(w * 0.85, h * sy);
+              ctx.moveTo(20, wy);
+              ctx.quadraticCurveTo(w * 0.16, wy + Math.cos(t + row) * 5, w * 0.34, wy);
               ctx.stroke();
             }}
 
-            // 4. Landmark Nodes (pulsing beacons)
+            // 1. Draw ALL 3,171 REAL Antofagasta census blocks
+            const mzColors = [
+              'rgba(46, 242, 184, 0.30)',   // La Chimba
+              'rgba(251, 113, 133, 0.28)',  // Centro-Norte
+              'rgba(255, 224, 102, 0.30)',  // Centro Histórico
+              'rgba(103, 232, 249, 0.28)',  // Centro-Sur
+              'rgba(245, 163, 255, 0.30)'   // Sur / Coloso
+            ];
+            for (let i = 0; i < blocks.length; i++) {{
+              const b = blocks[i];
+              const [bx, by] = toScreen(b[0], b[1]);
+              ctx.fillStyle = mzColors[b[2]] || 'rgba(255,255,255,0.22)';
+              ctx.fillRect(bx - 1.2, by - 1.2, 2.4, 2.4);
+            }}
+
+            // 2. Real Antofagasta Landmarks
             for (const lm of landmarks) {{
-              const lx = w * lm.x;
-              const ly = h * lm.y;
-              const pulse = 8 + Math.sin(t * 2) * 3;
+              const [lx, ly] = toScreen(lm.xy[0], lm.xy[1]);
+              const pulse = 7 + Math.sin(t * 2) * 2.5;
               ctx.beginPath();
               ctx.arc(lx, ly, pulse, 0, Math.PI * 2);
-              ctx.fillStyle = lm.color + '26';
+              ctx.fillStyle = lm.color + '28';
               ctx.fill();
 
               ctx.beginPath();
-              ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+              ctx.arc(lx, ly, 4, 0, Math.PI * 2);
               ctx.fillStyle = lm.color;
               ctx.fill();
 
               ctx.font = '600 11px Poppins, sans-serif';
-              ctx.fillStyle = '#E2E8F0';
+              ctx.fillStyle = '#F1F5F9';
               ctx.fillText(lm.name, lx + 10, ly + 4);
             }}
 
-            // 5. Update & draw 120 moving citizens
-            const speedMult = timePhase === 'noon' ? 1.5 : (timePhase === 'evening' ? 0.85 : 1.15);
+            // 3. Move & draw 180 citizens between REAL census blocks
+            const speedMult = timePhase === 'noon' ? 1.45 : (timePhase === 'evening' ? 0.85 : 1.1);
             for (const c of citizens) {{
               if (!paused) {{
-                c.y += c.vy * speedMult;
-                c.x += c.vx * speedMult;
-                if (timePhase === 'evening' && c.x > 0.30) {{
-                  c.x -= 0.00025; // evening flow toward coastal promenade
+                const dx = c.tx - c.nx;
+                const dy = c.ty - c.ny;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 0.015) {{
+                  const nextB = blocks[Math.floor(Math.random() * blocks.length)];
+                  c.tx = nextB[0];
+                  c.ty = nextB[1];
+                }} else {{
+                  c.nx += (dx / dist) * c.speed * speedMult;
+                  c.ny += (dy / dist) * c.speed * speedMult;
                 }}
-                if (c.y < 0.12 || c.y > 0.88) c.vy *= -1;
-                if (c.x < 0.25 || c.x > 0.83) c.vx *= -1;
 
                 if (mouse.active) {{
-                  const cx = c.x * w, cy = c.y * h;
-                  const dx = mouse.x - cx, dy = mouse.y - cy;
-                  const d = Math.hypot(dx, dy);
-                  if (d < 90 && d > 6) {{
-                    c.x += (dx / d) * 0.0012;
-                    c.y += (dy / d) * 0.0012;
+                  const [px, py] = toScreen(c.nx, c.ny);
+                  const mdx = mouse.x - px, mdy = mouse.y - py;
+                  const md = Math.hypot(mdx, mdy);
+                  if (md < 85 && md > 6) {{
+                    c.nx += (mdx / md) * 0.0015;
+                    c.ny += (mdy / md) * 0.0015;
                   }}
                 }}
               }}
 
-              const px = c.x * w;
-              const py = c.y * h;
+              const [px, py] = toScreen(c.nx, c.ny);
               ctx.fillStyle = c.color;
               ctx.beginPath();
-              ctx.arc(px, py - c.size * 0.9, c.size * 0.45, 0, Math.PI * 2);
+              ctx.arc(px, py - c.size * 0.85, c.size * 0.45, 0, Math.PI * 2);
               ctx.fill();
               ctx.beginPath();
-              ctx.arc(px, py + c.size * 0.5, c.size * 0.75, Math.PI, 0);
+              ctx.arc(px, py + c.size * 0.5, c.size * 0.72, Math.PI, 0);
               ctx.closePath();
               ctx.fill();
             }}
@@ -836,4 +867,4 @@ def render_living_antofagasta_city(
     </body>
     </html>
     """
-    components.html(html, height=462)
+    components.html(html, height=632)

@@ -464,6 +464,7 @@ with tab_ff:
 with tab_city:
     st.subheader("🏙️ Ciudad Viva & Salud Democrática de Antofagasta")
     render_living_antofagasta_city(
+        manzanas_df=manzanas_df,
         happiness_pct=float(daily_pulse["happiness_pct"]),
         democracy_score=float(dem_df["value"].iloc[0]),
         bahia_sst=float(sim_res["bahia_sst_c"]),
