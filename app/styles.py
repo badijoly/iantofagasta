@@ -68,10 +68,11 @@ CUSTOM_CSS = """
     font-weight: 600;
     transition: transform 120ms var(--ease-out), border-color 160ms var(--ease-out);
   }
-  .stButton > button[kind="primary"] {
-    background-color: var(--accent-gold);
-    color: #1A1A1A;
-    border: none;
+  .stButton > button[kind="primary"],
+  .stButton > button[kind="primary"] * {
+    background-color: var(--accent-gold) !important;
+    color: #111827 !important;
+    border: none !important;
   }
   .stButton > button::before {
     content: "";
@@ -156,14 +157,18 @@ CUSTOM_CSS = """
   }
 
   /* High-contrast multiselect tags (WCAG AAA dark text on #FFE066 gold) */
+  [data-testid="stMultiSelect"] [data-baseweb="tag"],
   span[data-baseweb="tag"] {
     background-color: var(--accent-gold) !important;
     color: #111827 !important;
     font-weight: 600 !important;
     border-radius: 8px !important;
   }
+  [data-testid="stMultiSelect"] [data-baseweb="tag"] *,
+  span[data-baseweb="tag"] *,
   span[data-baseweb="tag"] span,
-  span[data-baseweb="tag"] svg {
+  span[data-baseweb="tag"] svg,
+  span[data-baseweb="tag"] path {
     color: #111827 !important;
     fill: #111827 !important;
   }
