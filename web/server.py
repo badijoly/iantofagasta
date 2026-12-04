@@ -19,6 +19,7 @@ SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from iantofagasta.agents.focus_group import FocusGroupActor, simulate_focus_group_dialogue
 from iantofagasta.agents.llm_router import check_backends, generate_empathy_map
 from iantofagasta.config import DUCKDB_PATH
 from iantofagasta.models.daily_pulse import compute_daily_pulse
@@ -73,8 +74,18 @@ class ElectoralRequest(BaseModel):
 
 
 class EmpathyRequest(BaseModel):
-    macrozona: str = "Centro-Norte"
-    quintil: str = "Q1"
+    macrozona: str | None = None
+    quintil: str | None = None
+    macrozonas: list[str] = Field(default_factory=lambda: ["Todas"])
+    quintiles: list[str] = Field(default_factory=lambda: ["Todos"])
+    scenario_context: str = "Transformación urbana, empleo y calidad de vida en Antofagasta"
+    backend: Literal["auto", "ollama", "gemini", "offline"] = "auto"
+
+
+class FocusGroupRequest(BaseModel):
+    scenario_context: str = "Transformación urbana, empleo y calidad de vida en Antofagasta"
+    actors: list[FocusGroupActor] = Field(default_factory=list)
+    rounds: int = 2
     backend: Literal["auto", "ollama", "gemini", "offline"] = "auto"
 
 
@@ -219,23 +230,64 @@ def post_electoral(req: ElectoralRequest) -> dict:
 
 @app.post("/api/empathy")
 def post_empathy(req: EmpathyRequest) -> dict:
+    mzs = [req.macrozona] if req.macrozona else (req.macrozonas or ["Todas"])
+    qs = [req.quintil] if req.quintil else (req.quintiles or ["Todos"])
+    all_mz = not mzs or "Todas" in mzs
+    all_q = not qs or "Todos" in qs
+
     with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
-        seg = con.execute(
-            "SELECT * FROM synthetic_agents WHERE macrozona = ? AND quintil = ?",
-            [req.macrozona, req.quintil],
-        ).df()
+        clauses: list[str] = []
+        params: list[str] = []
+        if not all_mz:
+            placeholders = ",".join(["?"] * len(mzs))
+            clauses.append(f"macrozona IN ({placeholders})")
+            params.extend(mzs)
+        if not all_q:
+            placeholders = ",".join(["?"] * len(qs))
+            clauses.append(f"quintil IN ({placeholders})")
+            params.extend(qs)
+        where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        seg = con.execute(f"SELECT * FROM synthetic_agents {where_sql}", params).df()
+
+    mz_label = "Todas las macrozonas" if all_mz else ", ".join(mzs)
+    q_label = "Todos los quintiles" if all_q else ", ".join(qs)
 
     if seg.empty:
-        profile = {"macrozona": req.macrozona, "quintil": req.quintil, "ac_pct": 15.0, "mean_heat_vuln": 0.25}
+        profile = {
+            "macrozona": mz_label,
+            "quintil": q_label,
+            "ac_pct": 15.0,
+            "mean_heat_vuln": 0.25,
+            "population_count": 0,
+        }
     else:
         profile = {
-            "macrozona": req.macrozona,
-            "quintil": req.quintil,
+            "macrozona": mz_label,
+            "quintil": q_label,
             "franja_territorial": str(seg["franja_territorial"].mode().iloc[0]),
             "age_group": str(seg["age_group"].mode().iloc[0]),
+            "education_level": str(seg["education_level"].mode().iloc[0]),
+            "employment_formality": str(seg["employment_formality"].mode().iloc[0]),
+            "economic_sector": str(seg["economic_sector"].mode().iloc[0]),
             "housing_type": str(seg["housing_type"].mode().iloc[0]),
             "ac_pct": float(seg["has_ac"].mean() * 100),
             "mean_heat_vuln": float(seg["heat_vulnerability_index"].mean()),
+            "population_count": int(len(seg) * 40),
         }
-    em = generate_empathy_map(profile, backend=req.backend)
+    em = generate_empathy_map(
+        profile,
+        scenario_context=req.scenario_context.strip() or "Transformación urbana y calidad de vida en Antofagasta",
+        backend=req.backend,
+    )
     return em.model_dump()
+
+
+@app.post("/api/focus-group")
+def post_focus_group(req: FocusGroupRequest) -> dict:
+    res = simulate_focus_group_dialogue(
+        scenario_context=req.scenario_context.strip() or "Transformación urbana y calidad de vida en Antofagasta",
+        actors=req.actors,
+        rounds=max(1, min(req.rounds, 3)),
+        backend=req.backend,
+    )
+    return res.model_dump()

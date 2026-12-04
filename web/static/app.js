@@ -4,6 +4,14 @@ let OVERVIEW = null;
 let CITY_DATA = null;
 let ACTIVE_MOD = "consultor";
 const CHAT_HISTORY = [];
+let LAST_CONSULTOR_SCENARIO = localStorage.getItem("iantofagasta_last_scenario") || "";
+let EMPATHY_SUBTAB = "mapa";
+let FG_ACTORS = [
+  { name: "Dirigenta Vecinal Norte", macrozona: "Norte", quintil: "Q1", role_note: "Junta de vecinos y familias" },
+  { name: "Comerciante Centro", macrozona: "Centro-Norte", quintil: "Q3", role_note: "Pyme local / comercio" },
+  { name: "Profesional Sector Sur", macrozona: "Sur", quintil: "Q5", role_note: "Servicios / Minería" },
+  { name: "Estudiante / Joven", macrozona: "Todas", quintil: "Q2", role_note: "Educación superior y movilidad" },
+];
 
 const MODULES = [
   { id: "consultor", label: "💬 Consultor General", desc: "Preguntas abiertas, segmentación en 10 criterios, condiciones opcionales y futurología hasta 2050." },
@@ -12,7 +20,7 @@ const MODULES = [
   { id: "territorio", label: "🗺️ Territorio & Manzanas", desc: "Distribución territorial por macrozona, Censo 2024 (401.096 hab.) y equipamiento urbano." },
   { id: "clima", label: "🌡️ Clima & Bahía San Jorge", desc: "Serie histórica ERA5 (2000–2026), pronóstico El Niño y temperatura marina." },
   { id: "adaptacion", label: "👥 Adaptación Ambiental", desc: "Simulador multi-año (2026–2050) diferenciando aire urbano, Bahía San Jorge, UV y PM10." },
-  { id: "empatia", label: "🧠 Agentes IA & Empatía", desc: "Mapas de empatía generados con Ollama (qwen2.5-3b) o Gemini por macrozona y quintil." },
+  { id: "empatia", label: "🧠 Agentes IA & Empatía", desc: "Mapas de empatía y Focus Groups simulados sobre el escenario planteado en Consultor General." },
   { id: "electoral", label: "🗳️ Electoral & Políticas", desc: "Proyección de aprobación, rechazo y participación por circunscripción SERVEL." },
   { id: "perfil", label: "🧬 Perfil Ciudadano & Bienestar", desc: "Microdatos Censo 2024, felicidad y pobreza multisistémica (5 dimensiones CASEN)." },
 ];
@@ -233,6 +241,10 @@ function renderActiveModule() {
     document.getElementById("chat_send").onclick = async () => {
       const txt = document.getElementById("chat_input").value.trim();
       if (!txt) return;
+      const condTxt = document.getElementById("chat_cond").value.trim();
+      const dateVal = document.getElementById("chat_date").value;
+      LAST_CONSULTOR_SCENARIO = condTxt ? `${txt} (Horizonte ${dateVal}; Condiciones: ${condTxt})` : `${txt} (Horizonte ${dateVal})`;
+      localStorage.setItem("iantofagasta_last_scenario", LAST_CONSULTOR_SCENARIO);
       CHAT_HISTORY.push({ role: "user", html: `<strong>Tú:</strong> ${txt}` });
       CHAT_HISTORY.push({ role: "bot", html: `<em>Simulando en IAntofagasta...</em>` });
       renderActiveModule();
@@ -393,35 +405,217 @@ function renderActiveModule() {
       { x: cs.map((r) => r.summer_season), y: cs.map((r) => r.tmin_mean), mode: "lines+markers", name: "Tmin Media (°C)", line: { color: "#2ef2b8" } },
     ], { paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: { color: "#e2e8f0" } });
   } else if (ACTIVE_MOD === "empatia") {
+    const defaultScenario = LAST_CONSULTOR_SCENARIO || "Transformación urbana, empleo y costo de vida en Antofagasta al 2030";
+    const syncNote = LAST_CONSULTOR_SCENARIO
+      ? `<span style="color:var(--mint);font-size:0.75rem;">● Sincronizado con tu último escenario de Consultor General</span>`
+      : `<span style="color:var(--muted);font-size:0.75rem;">Tip: plantea un escenario en Consultor General o edítalo aquí directamente.</span>`;
+
+    const mzAll = ["Todas", ...OVERVIEW.filter_options.macrozona];
+    const qAll = ["Todos", "Q1", "Q2", "Q3", "Q4", "Q5"];
+
     panel.innerHTML = `
-      <div class="form-grid">
-        <div class="field"><label>Macrozona</label><select id="em_mz">${OVERVIEW.filter_options.macrozona.map((m) => `<option>${m}</option>`).join("")}</select></div>
-        <div class="field"><label>Quintil</label><select id="em_q"><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option><option>Q5</option></select></div>
-        <div class="field"><label>Motor IA</label><select id="em_b"><option value="auto">auto</option><option value="ollama">ollama</option><option value="gemini">gemini</option><option value="offline">offline</option></select></div>
-      </div>
-      <button class="btn-primary" id="em_run">Generar Mapa de Empatía</button>
-      <div id="em_out" style="margin-top:16px;"></div>
-    `;
-    document.getElementById("em_run").onclick = async () => {
-      document.getElementById("em_out").innerHTML = `<p class="muted">Generando perfil...</p>`;
-      const em = await fetch("/api/empathy", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          macrozona: document.getElementById("em_mz").value,
-          quintil: document.getElementById("em_q").value,
-          backend: document.getElementById("em_b").value,
-        }),
-      }).then((r) => r.json());
-      document.getElementById("em_out").innerHTML = `
-        <div class="pulse-narrative"><strong>${em.persona_label}</strong> · Motor: <code>${em.backend_used}</code><br/><br/><strong>Reacción:</strong> ${em.policy_reaction}</div>
-        <div class="form-grid">
-          <div class="kpi-box"><strong>💭 Piensa y Siente</strong><ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${em.thinks_and_feels.map((x) => `<li>${x}</li>`).join("")}</ul></div>
-          <div class="kpi-box"><strong>😣 Dolores</strong><ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${em.pains.map((x) => `<li>${x}</li>`).join("")}</ul></div>
-          <div class="kpi-box"><strong>🎯 Necesidades</strong><ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${em.gains_and_needs.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+      <div class="field" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+          <label style="margin:0;">📌 Escenario en análisis (desde Consultor General)</label>
+          ${syncNote}
         </div>
+        <textarea id="em_scenario" rows="2" style="width:100%;background:var(--surface-2);color:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-family:inherit;resize:vertical;">${defaultScenario}</textarea>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+        <button class="nav-btn ${EMPATHY_SUBTAB === "mapa" ? "active" : ""}" id="sub_mapa">🧠 Mapa de Empatía Segmentado</button>
+        <button class="nav-btn ${EMPATHY_SUBTAB === "focus" ? "active" : ""}" id="sub_focus">🗣️ Focus Group Simulado & Sistematización</button>
+      </div>
+
+      <div id="em_sub_container"></div>
+    `;
+
+    document.getElementById("sub_mapa").onclick = () => { EMPATHY_SUBTAB = "mapa"; renderActiveModule(); };
+    document.getElementById("sub_focus").onclick = () => { EMPATHY_SUBTAB = "focus"; renderActiveModule(); };
+
+    const subContainer = document.getElementById("em_sub_container");
+    if (EMPATHY_SUBTAB === "mapa") {
+      subContainer.innerHTML = `
+        <div class="field" style="margin-bottom:8px;"><label>🗺️ Macrozonas (elige "Todas" o selecciona una o varias)</label></div>
+        <div class="chip-group" id="em_mz_chips">
+          ${mzAll.map((m, i) => `<div class="chip ${i === 0 ? "selected" : ""}" data-v="${m}">${m}</div>`).join("")}
+        </div>
+        <div class="field" style="margin-bottom:8px;"><label>💰 Quintiles (elige "Todos" o selecciona uno o varios)</label></div>
+        <div class="chip-group" id="em_q_chips">
+          ${qAll.map((q, i) => `<div class="chip ${i === 0 ? "selected" : ""}" data-v="${q}">${q}</div>`).join("")}
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>🤖 Motor IA</label><select id="em_b"><option value="auto">auto (Ollama / Gemini)</option><option value="ollama">ollama (local)</option><option value="gemini">gemini</option><option value="offline">offline</option></select></div>
+        </div>
+        <button class="btn-primary" id="em_run">Generar Mapa de Empatía</button>
+        <div id="em_out" style="margin-top:16px;"></div>
       `;
-    };
+
+      const bindExclusiveChips = (groupId, allLabel) => {
+        const chips = [...document.querySelectorAll(`#${groupId} .chip`)];
+        chips.forEach((ch) => {
+          ch.onclick = () => {
+            const val = ch.dataset.v;
+            if (val === allLabel) {
+              chips.forEach((c) => c.classList.toggle("selected", c.dataset.v === allLabel));
+            } else {
+              ch.classList.toggle("selected");
+              const allChip = chips.find((c) => c.dataset.v === allLabel);
+              const anySpecific = chips.some((c) => c.dataset.v !== allLabel && c.classList.contains("selected"));
+              if (allChip) allChip.classList.toggle("selected", !anySpecific);
+            }
+          };
+        });
+      };
+      bindExclusiveChips("em_mz_chips", "Todas");
+      bindExclusiveChips("em_q_chips", "Todos");
+
+      document.getElementById("em_run").onclick = async () => {
+        const scenarioTxt = document.getElementById("em_scenario").value.trim();
+        const selMz = [...document.querySelectorAll("#em_mz_chips .chip.selected")].map((c) => c.dataset.v);
+        const selQ = [...document.querySelectorAll("#em_q_chips .chip.selected")].map((c) => c.dataset.v);
+        document.getElementById("em_out").innerHTML = `<p class="muted">Generando Mapa de Empatía sobre el escenario...</p>`;
+        const em = await fetch("/api/empathy", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            macrozonas: selMz,
+            quintiles: selQ,
+            scenario_context: scenarioTxt,
+            backend: document.getElementById("em_b").value,
+          }),
+        }).then((r) => r.json());
+        document.getElementById("em_out").innerHTML = `
+          <div class="pulse-narrative">
+            <strong>${em.persona_label}</strong> · Segmento: <code>${em.macrozona}</code> · <code>${em.quintil}</code> · Motor: <code>${em.backend_used}</code>
+            <br/><br/><strong>Reacción frente al escenario:</strong> ${em.policy_reaction}
+          </div>
+          <div class="form-grid">
+            <div class="kpi-box"><strong>💭 Piensa y Siente</strong><ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(em.thinks_and_feels || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+            <div class="kpi-box"><strong>👁️ Ve en su entorno</strong><ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(em.sees || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+            <div class="kpi-box"><strong>👂 Escucha</strong><ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(em.hears || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+            <div class="kpi-box"><strong>🗣️ Dice y Hace</strong><ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(em.says_and_does || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+            <div class="kpi-box"><strong>😣 Dolores / Fricciones</strong><ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(em.pains || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+            <div class="kpi-box"><strong>🎯 Necesidades y Ganancias</strong><ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(em.gains_and_needs || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+          </div>
+        `;
+      };
+    } else {
+      const renderActorsList = () => {
+        const listEl = document.getElementById("fg_actors_list");
+        if (!listEl) return;
+        listEl.innerHTML = FG_ACTORS.map((a, idx) => `
+          <div class="kpi-box" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+            <div>
+              <strong>${a.name}</strong>
+              <div style="font-size:0.75rem;color:var(--accent);margin:2px 0;">${a.macrozona} · ${a.quintil}</div>
+              <div style="font-size:0.76rem;color:var(--muted);">${a.role_note}</div>
+            </div>
+            <button class="nav-btn fg-del" data-idx="${idx}" style="padding:4px 9px;font-size:0.72rem;">✕</button>
+          </div>
+        `).join("");
+        document.querySelectorAll(".fg-del").forEach((btn) => {
+          btn.onclick = () => {
+            if (FG_ACTORS.length <= 2) return;
+            FG_ACTORS.splice(Number(btn.dataset.idx), 1);
+            renderActorsList();
+          };
+        });
+      };
+
+      subContainer.innerHTML = `
+        <div class="field" style="margin-bottom:8px;"><label>👥 Actores Participantes del Focus Group (mín. 2)</label></div>
+        <div class="form-grid" id="fg_actors_list"></div>
+        <div class="kpi-box" style="margin-bottom:16px;">
+          <div style="font-size:0.8rem;font-weight:600;margin-bottom:8px;">+ Agregar actor al Focus Group</div>
+          <div class="form-grid" style="margin-bottom:10px;">
+            <div class="field"><label>Nombre / Rol</label><input id="fg_new_name" type="text" placeholder="Ej: Dirigente Portuario"/></div>
+            <div class="field"><label>Macrozona</label><select id="fg_new_mz">${mzAll.map((m) => `<option>${m}</option>`).join("")}</select></div>
+            <div class="field"><label>Quintil</label><select id="fg_new_q">${qAll.map((q) => `<option>${q}</option>`).join("")}</select></div>
+            <div class="field"><label>Contexto / Sector</label><input id="fg_new_role" type="text" placeholder="Ej: Logística / Sindicato"/></div>
+          </div>
+          <button class="nav-btn" id="fg_add_btn">+ Agregar Actor</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="field"><label>🔁 Rondas de diálogo</label><select id="fg_rounds"><option value="2" selected>2 rondas (Exposición + Réplica)</option><option value="1">1 ronda</option><option value="3">3 rondas</option></select></div>
+          <div class="field"><label>🤖 Motor IA</label><select id="fg_backend"><option value="auto">auto (Ollama / Gemini)</option><option value="ollama">ollama (local)</option><option value="gemini">gemini</option><option value="offline">offline</option></select></div>
+        </div>
+        <button class="btn-primary" id="fg_run">Simular Conversación de Focus Group</button>
+        <div id="fg_out" style="margin-top:18px;"></div>
+      `;
+      renderActorsList();
+
+      document.getElementById("fg_add_btn").onclick = () => {
+        const name = document.getElementById("fg_new_name").value.trim();
+        if (!name) return;
+        FG_ACTORS.push({
+          name,
+          macrozona: document.getElementById("fg_new_mz").value,
+          quintil: document.getElementById("fg_new_q").value,
+          role_note: document.getElementById("fg_new_role").value.trim() || "Participante ciudadano",
+        });
+        document.getElementById("fg_new_name").value = "";
+        document.getElementById("fg_new_role").value = "";
+        renderActorsList();
+      };
+
+      document.getElementById("fg_run").onclick = async () => {
+        const scenarioTxt = document.getElementById("fg_scenario") ? document.getElementById("fg_scenario").value : document.getElementById("em_scenario").value.trim();
+        document.getElementById("fg_out").innerHTML = `<p class="muted">Moderando conversación entre ${FG_ACTORS.length} actores y sistematizando conclusiones...</p>`;
+        const res = await fetch("/api/focus-group", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scenario_context: scenarioTxt,
+            actors: FG_ACTORS,
+            rounds: Number(document.getElementById("fg_rounds").value),
+            backend: document.getElementById("fg_backend").value,
+          }),
+        }).then((r) => r.json());
+
+        const sys = res.systematization || {};
+        document.getElementById("fg_out").innerHTML = `
+          <div class="pulse-narrative">
+            <strong>Sistematización Ejecutiva</strong> · Motor: <code>${res.backend_used}</code>
+            <br/><br/>${sys.executive_summary || ""}
+          </div>
+
+          <div class="form-grid" style="margin-bottom:16px;">
+            <div class="kpi-box">
+              <strong>🤝 Consensos Transversales</strong>
+              <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(sys.consensus_points || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+            </div>
+            <div class="kpi-box">
+              <strong>⚡ Tensiones y Divergencias</strong>
+              <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(sys.tensions_and_divergences || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+            </div>
+            <div class="kpi-box">
+              <strong>🧭 Recomendaciones Accionables</strong>
+              <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(sys.actionable_recommendations || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+            </div>
+          </div>
+
+          <div class="kpi-box" style="margin-bottom:16px;">
+            <strong>💬 Citas Representativas</strong>
+            <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;display:flex;flex-direction:column;gap:4px;">${(sys.key_quotes || []).map((q) => `<li>${q}</li>`).join("")}</ul>
+          </div>
+
+          <div class="field" style="margin-bottom:8px;"><label>🎙️ Espacio de Conversación Simulada</label></div>
+          <div class="chat-box" style="max-height:460px;">
+            ${(res.dialogue || []).map((t) => `
+              <div class="chat-msg bot" style="margin-bottom:8px;">
+                <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-size:0.76rem;">
+                  <span><strong style="color:var(--accent);">Ronda ${t.round} · ${t.speaker}</strong> <span class="muted">(${t.macrozona} · ${t.quintil})</span></span>
+                  <span style="color:var(--mint);">Postura: ${t.stance}</span>
+                </div>
+                <div style="font-size:0.86rem;line-height:1.45;">${t.intervention}</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      };
+    }
   } else if (ACTIVE_MOD === "electoral") {
     panel.innerHTML = `
       <div class="form-grid">

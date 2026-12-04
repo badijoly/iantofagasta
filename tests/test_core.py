@@ -187,3 +187,37 @@ def test_fastapi_web_endpoints() -> None:
     ff = r_ff.json()
     assert ff["subgroup_pop"] > 0
     assert len(ff["strategy_scores"]) == 2
+
+    r_em = client.post(
+        "/api/empathy",
+        json={
+            "macrozonas": ["Todas"],
+            "quintiles": ["Todos"],
+            "scenario_context": "Alza del transporte público y teletrabajo en 2030",
+            "backend": "offline",
+        },
+    )
+    assert r_em.status_code == 200
+    em = r_em.json()
+    assert "Todas las macrozonas" in em["macrozona"]
+    assert "Todos los quintiles" in em["quintil"]
+    assert "transporte" in em["policy_reaction"].lower() or "alza" in em["policy_reaction"].lower()
+    assert "el niño" not in em["policy_reaction"].lower()
+
+    r_fg = client.post(
+        "/api/focus-group",
+        json={
+            "scenario_context": "Alza del transporte público en Antofagasta 2030",
+            "actors": [
+                {"name": "Dirigenta Norte", "macrozona": "Norte", "quintil": "Q1", "role_note": "Junta de vecinos"},
+                {"name": "Comerciante Centro", "macrozona": "Centro-Norte", "quintil": "Q3", "role_note": "Pyme"},
+            ],
+            "rounds": 2,
+            "backend": "offline",
+        },
+    )
+    assert r_fg.status_code == 200
+    fg = r_fg.json()
+    assert len(fg["dialogue"]) == 4
+    assert fg["systematization"]["executive_summary"]
+    assert len(fg["systematization"]["consensus_points"]) >= 2
