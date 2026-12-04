@@ -26,6 +26,7 @@ from styles import inject_design_system, style_plotly_figure
 from iantofagasta.agents.focus_group import run_synthetic_focus_group
 from iantofagasta.agents.llm_router import check_backends, generate_empathy_map
 from iantofagasta.config import DUCKDB_PATH, ROOT_DIR
+from iantofagasta.models.daily_pulse import compute_daily_pulse
 from iantofagasta.scenarios.electoral_and_policy import simulate_policy_and_electoral_response
 from iantofagasta.scenarios.futures_chat import filter_synthetic_subgroup, run_futures_chat
 from iantofagasta.scenarios.heat_2026_2027 import run_heat_simulation
@@ -74,7 +75,7 @@ else:
 
 
 @st.cache_data(ttl=300)
-def load_base_tables() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def load_base_tables() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
         manzanas = con.execute(
             """
@@ -89,10 +90,12 @@ def load_base_tables() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Dat
         agents = con.execute("SELECT * FROM synthetic_agents").df()
         beh_sum = con.execute("SELECT * FROM censo2024_behavior_summary").df()
         aq_daily = con.execute("SELECT * FROM env_air_quality_daily ORDER BY date").df()
-    return manzanas, climate_sum, climate_fcst, agents, beh_sum, aq_daily
+        pov_dim = con.execute("SELECT * FROM ref_poverty_multidimensional").df()
+        wb_ind = con.execute("SELECT * FROM ref_wellbeing_indicators").df()
+    return manzanas, climate_sum, climate_fcst, agents, beh_sum, aq_daily, pov_dim, wb_ind
 
 
-manzanas_df, climate_sum_df, climate_fcst_df, agents_df, beh_sum_df, aq_daily_df = load_base_tables()
+manzanas_df, climate_sum_df, climate_fcst_df, agents_df, beh_sum_df, aq_daily_df, pov_dim_df, wb_ind_df = load_base_tables()
 backends = check_backends()
 
 with st.sidebar:
@@ -184,6 +187,49 @@ render_pinned_scroll_bar(
     gemini_active=backends["gemini"],
 )
 render_gooey_cursor_hero()
+
+daily_pulse = compute_daily_pulse(
+    current_tmax_c=float(sim_res["base_tmax_c"]),
+    current_pm10=float(aq_daily_df["pm10_mean"].mean()) + pm10_delta,
+)
+with st.container():
+    st.markdown(f"#### 📡 Pulso Diario Predictivo de Antofagasta — `{daily_pulse['date_str']}`")
+    st.info(daily_pulse["narrative"])
+    dp1, dp2, dp3, dp4, dp5, dp6 = st.columns(6)
+    dp1.metric(
+        "Población Hoy",
+        f"{daily_pulse['pop_today']:,}",
+        help="Proyección diaria desde Censo 2024 (401.096 hab. al 30/06/2024) con tasa de crecimiento comunal INE (+1,58%/año).",
+    )
+    dp2.metric(
+        "Nacen / Mueren Hoy",
+        f"+{daily_pulse['births_today']} / -{daily_pulse['deaths_today']}",
+        help="Estimación diaria de nacimientos (~12,1‰ anual) y defunciones (~5,5‰ anual) ajustada por estacionalidad (Estadísticas Vitales INE).",
+    )
+    dp3.metric(
+        "Graduados Hoy",
+        f"~{daily_pulse['graduates_today']}",
+        help="Tasa diaria de egresados de 4° Medio y titulados de educación superior en Antofagasta (MINEDUC / SIES; pico en nov-dic).",
+    )
+    dp4.metric(
+        "Empresas Región",
+        f"+{daily_pulse['companies_created_today']} / -{daily_pulse['companies_closed_today']}",
+        help="Creación diaria estimada ('Tu Empresa en un Día' / Registro de Empresas) vs cierres/término de giro (SII Región de Antofagasta).",
+    )
+    dp5.metric(
+        "Felicidad Ciudadana",
+        f"{daily_pulse['happiness_10']}/10",
+        delta=f"{daily_pulse['happiness_pct']}% feliz",
+        help="Índice de bienestar subjetivo (0–10) y % de población feliz/muy feliz (ENBIEN/IPSOS/PNUD) modulado por confort térmico y aire.",
+    )
+    dp6.metric(
+        "Pobreza Multidim.",
+        f"{daily_pulse['multidimensional_poverty_pct']}%",
+        delta=f"Ingresos: {daily_pulse['income_poverty_pct']}%",
+        delta_color="off",
+        help="Pobreza multidimensional en 5 dimensiones (CASEN MDSF) frente a pobreza solo por ingresos en Antofagasta.",
+    )
+
 render_draggable_kpi_deck(
     pop_2024=int(beh_sum_df["total_personas"].iloc[0]),
     bahia_sst=float(sim_res["bahia_sst_c"]),
@@ -806,3 +852,44 @@ with tab6:
         "📌 **Fuentes:** Microdatos individuales INE Censo 2024 (401.096 personas y 135.023 hogares, CUT 2101) · "
         "Equipamiento urbano OpenStreetMap Overpass API (1.131 POIs totales) · Calidad del Aire e Índice UV Open-Meteo / CAMS."
     )
+
+    st.divider()
+    st.subheader("😊 Felicidad, Bienestar Subjetivo y Pobreza Multisistémica (5 Dimensiones)")
+    wb_c1, wb_c2 = st.columns(2)
+    with wb_c1:
+        fig_pov = px.bar(
+            pov_dim_df,
+            x="deprivation_pct",
+            y="dimension",
+            orientation="h",
+            color="deprivation_pct",
+            color_continuous_scale="ylorbr",
+            title="Carencias por Dimensión de Pobreza Multisistémica (%)",
+            labels={"deprivation_pct": "% Hogares con Carencia", "dimension": "Dimensión CASEN"},
+        )
+        add_source_footer(fig_pov, "CASEN MDSF · MINVU · Censo 2024 (Antofagasta).")
+        st.plotly_chart(fig_pov, width="stretch")
+
+    with wb_c2:
+        st.markdown("**Indicadores de Bienestar, Felicidad y Pobreza (Antofagasta vs Chile)**")
+        st.dataframe(
+            wb_ind_df,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "indicator": st.column_config.TextColumn("Indicador", help="Métrica de bienestar subjetivo o pobreza."),
+                "value": st.column_config.NumberColumn("Antofagasta", help="Valor estimado para la comuna/región.", format="%.1f"),
+                "benchmark_chile": st.column_config.NumberColumn("Promedio Chile", help="Referencia nacional para comparación.", format="%.1f"),
+                "source": st.column_config.TextColumn("Fuente", help="Encuesta o institución de origen."),
+            },
+        )
+        st.dataframe(
+            pov_dim_df[["dimension", "deprivation_pct", "key_driver"]],
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "dimension": st.column_config.TextColumn("Dimensión", help="Dimensión oficial de pobreza multidimensional."),
+                "deprivation_pct": st.column_config.NumberColumn("% Carencia", help="Porcentaje de hogares con privación en esta dimensión.", format="%.1f%%"),
+                "key_driver": st.column_config.TextColumn("Factor Crítico Local", help="Principal causa territorial en Antofagasta."),
+            },
+        )

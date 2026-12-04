@@ -7,6 +7,7 @@ import duckdb
 from iantofagasta.agents.focus_group import run_synthetic_focus_group
 from iantofagasta.agents.llm_router import generate_empathy_map
 from iantofagasta.config import DUCKDB_PATH
+from iantofagasta.models.daily_pulse import compute_daily_pulse
 from iantofagasta.scenarios.custom_scenario import run_custom_scenario
 from iantofagasta.scenarios.electoral_and_policy import simulate_policy_and_electoral_response
 from iantofagasta.scenarios.futures_chat import run_futures_chat
@@ -36,6 +37,8 @@ def test_duckdb_tables_populated() -> None:
             "env_air_quality_daily",
             "env_bahia_sanjorge_daily",
             "geo_behavior_pois",
+            "ref_poverty_multidimensional",
+            "ref_wellbeing_indicators",
         }
         assert expected.issubset(tables)
 
@@ -116,3 +119,11 @@ def test_bahia_sanjorge_and_multiyear_env() -> None:
     )
     assert res_2035["year_range"] == "2034–2035"
     assert res_2035["bahia_sst_c"] > 21.0
+
+
+def test_daily_pulse_and_wellbeing() -> None:
+    pulse = compute_daily_pulse()
+    assert pulse["pop_today"] >= 401_096
+    assert pulse["births_today"] > pulse["deaths_today"]
+    assert pulse["companies_created_today"] > 0
+    assert 0 < pulse["happiness_10"] <= 10.0
