@@ -180,24 +180,23 @@ def _compose_rrss_script(
 
     if opinion_synthesis and len(opinion_synthesis.strip()) > 40:
         clean_syn = opinion_synthesis.strip().rstrip(".")
-        if len(clean_syn) > 215:
-            clean_syn = clean_syn[:212].rsplit(" ", 1)[0] + "..."
+        if len(clean_syn) > 200:
+            clean_syn = clean_syn[:197].rsplit(" ", 1)[0] + "..."
         hallazgo = (
-            f"en una ciudad que superará los {pop_k} habitantes, {clean_syn[0].lower()}{clean_syn[1:]}"
+            f"en una ciudad que superará los {pop_k} habitantes, las personas tienden a percibir que {clean_syn[0].lower()}{clean_syn[1:]}"
         )
     else:
         hallazgo = (
-            f"en una ciudad que superará los {pop_k} habitantes, el impacto real no se reparte igual: "
-            f"hoy el {inf_pct}% trabaja sin red formal y el arriendo bordea los ${arr_k} mil en {mz_plain} "
-            f"(con traslados a {vel} km/h en hora punta). Por eso {who_plain} advierten que, sin apoyo focalizado, "
-            f"esta noticia terminará ampliando la brecha entre los barrios"
+            f"en una ciudad que superaría los {pop_k} habitantes, los vecinos perciben que el cambio no llegaría igual a todos: "
+            f"con un {inf_pct}% sin red formal y arriendos cercanos a ${arr_k} mil en {mz_plain} "
+            f"(con traslados a {vel} km/h), {who_plain} sienten preocupación por su presupuesto y apreciarían medidas focalizadas para reducir brechas"
         )
 
     return (
         f"He construido un gemelo digital de Antofagasta y a partir de la noticia {news_clause}, "
         f"le he consultado a los habitantes de la ciudad el año {target_year} sobre {tema}. "
-        f"A partir de esto sabemos que {hallazgo}. "
-        f"¿Y tú qué opinas: esto mejorará la vida en {mz_plain} o profundizará las brechas en Antofagasta? Te leo en los comentarios."
+        f"A partir de esto observamos que {hallazgo}. "
+        f"¿Y tú qué opinas: percibes que esto mejoraría la vida en {mz_plain} o aumentaría las brechas en Antofagasta? Te leo en los comentarios."
     )
 
 
@@ -230,16 +229,16 @@ def _deterministic_news_projection(
 
     return {
         "city_evolution_summary": (
-            f"Al {target_date.isoformat()} (+{years_ahead:.1f} años, {pop_fmt} hab. y {proj_tmax:.1f} °C estivales), "
-            f"el cruce de datos revela que la noticia ('{snippet}') no impactará de forma pareja: en {mz}, donde el "
-            f"{inf_pct}% del segmento carece de empleo formal estable, el arriendo promedio ya bordea ${arr:,} CLP "
-            f"y la velocidad vial cae a {vel} km/h, la presión recaerá sobre el presupuesto del hogar y el acceso oportuno a servicios.".replace(",", ".")
+            f"Al {target_date.isoformat()} (+{years_ahead:.1f} años, {pop_fmt} hab. proyectados y {proj_tmax:.1f} °C estivales), "
+            f"la simulación sugiere que las personas en {mz} percibirían efectos desiguales frente a la noticia ('{snippet}'): "
+            f"donde un {inf_pct}% carece de empleo formal estable, con arriendos cercanos a ${arr:,} CLP y traslados a {vel} km/h, "
+            f"los hogares tienden a sentir mayor presión sobre su presupuesto y el acceso oportuno a servicios.".replace(",", ".")
         ),
         "structural_impacts": {
-            "urbano_territorial": f"Con {camps} asentamientos/campamentos estimados y velocidad punta de {vel} km/h en {mz}, cualquier shock urbano sin transporte ni suelo habilitado profundiza la segregación Norte–Sur.",
-            "economico_laboral": f"Dualidad marcada en {sector}: el {form_pct}% formal logra indexar o negociar ingresos, pero el {inf_pct}% informal/desocupado absorbe sin colchón las alzas de costo de vida.",
-            "sociodemografico": f"Para el año {yr}, la población 65+ sube hacia {sen_proj}% en el segmento ({age}), elevando la demanda de cuidados cercanos y reduciendo la tolerancia a largos traslados.",
-            "institucional_civico": f"Con {inseg}% de percepción de inseguridad base y brecha educativa (PAES {paes} pts), la ciudadanía castiga anuncios sin trazabilidad presupuestaria barrial.",
+            "urbano_territorial": f"Con {camps} asentamientos/campamentos estimados y velocidad punta de {vel} km/h en {mz}, los residentes podrían percibir mayor segregación Norte–Sur si no se acompaña de transporte y suelo habilitado.",
+            "economico_laboral": f"En {sector}, el segmento formal ({form_pct}%) tiende a sentirse más protegido, mientras el {inf_pct}% informal o desocupado expresa mayor vulnerabilidad frente a alzas de costo de vida.",
+            "sociodemografico": f"Para el año {yr}, la población 65+ proyectada hacia {sen_proj}% en el segmento ({age}) apreciaría más servicios de cuidado cercanos y menor exigencia de traslados.",
+            "institucional_civico": f"Con {inseg}% de percepción de inseguridad base y brecha educativa (PAES {paes} pts), la ciudadanía tiende a desconfiar de anuncios sin trazabilidad barrial.",
         },
         "focus_group": [
             {
@@ -438,8 +437,9 @@ def simulate_news_future_projection(
         f"DATOS EMPÍRICOS DEL SUBGRUPO: {json.dumps(metrics, ensure_ascii=False)}\n"
         f"DATOS TERRITORIALES DE {dom_mz} (Vivienda/Seguridad/Educación/Movilidad): {json.dumps(tctx, ensure_ascii=False)}\n"
         f"NOTICIA ACTUAL:\n\"\"\"\n{news_text.strip()}\n\"\"\"\n\n"
-        "REGLA DE PROFUNDIDAD ANALÍTICA: NO hagas resúmenes descriptivos ni frases genéricas. Interpreta QUÉ SE DESPRENDE DE ESTOS DATOS: "
-        "explica mecanismos causales (ej. informalidad laboral vs arriendo, velocidad vial, brechas Norte-Sur, costo/tarifas), quién gana, quién absorbe el costo y qué tensiones ocultas emergen. "
+        "REGLA DE PROFUNDIDAD ANALÍTICA Y TONO NO CATEGÓRICO: NO hagas resúmenes descriptivos ni frases genéricas, y NUNCA afirmes certezas absolutas porque hablamos de simulaciones sobre lo que opina la gente. "
+        "Usa siempre verbos de percepción y tendencia ('las personas perciben', 'aprecian', 'tienden a sentir', 'expresan preocupación', 'proyectan que', 'valorarían'). "
+        "Interpreta qué se desprende de los datos (informalidad laboral vs arriendo, velocidad vial, brechas Norte-Sur, tarifas) y qué tensiones emergen. "
         "Nota: 'senior_65_plus_pct' es la proporción actual, NO un aumento porcentual anual.\n"
         "REGLA ANTI-REPETICIÓN: En 'focus_group', CADA uno de los 5 turnos debe tener una intervención ÚNICA y distinta (PROHIBIDO repetir la misma frase entre participantes; la Ronda 2 debe responder explícitamente a la Ronda 1 citando detalles concretos de la noticia). "
         "En 'osterwalder_empathy_maps', cada viñeta debe ser una frase completa y concreta (8 a 16 palabras), nunca etiquetas sueltas de 2 palabras.\n"
@@ -453,9 +453,9 @@ def simulate_news_future_projection(
         '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["frase completa...", "frase completa..."], "sees": ["frase completa...", "frase completa..."], "hears": ["frase completa...", "frase completa..."], "says_and_does": ["frase completa...", "frase completa..."], "pains": ["frase completa...", "frase completa..."], "gains": ["frase completa...", "frase completa..."]},\n'
         '    ... (3 públicos claramente distintos relevantes para la noticia y filtros)\n'
         "  ],\n"
-        '  "rrss_video_script": "Redacta un guión fluido de divulgación para video corto (< 40 seg, 65-90 palabras) basado EXCLUSIVAMENTE en la NOTICIA ingresada y en los hallazgos generados. Usa lenguaje natural y directo, SIN frases burocráticas (no digas Oficina de Partes, con fecha...), SIN jerga técnica (no digas Q1-Q5, quintil, macrozona ni senior), SIN corchetes [] ni comillas. Comienza exactamente con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (resume el tema en 6-10 palabras naturales), le he consultado a los habitantes de la ciudad el año '
+        '  "rrss_video_script": "Redacta un guión fluido de divulgación para video corto (< 40 seg, 65-90 palabras) basado EXCLUSIVAMENTE en la NOTICIA ingresada y en los hallazgos generados. Usa tono NO categórico centrado en percepciones (las personas perciben, sienten, aprecian, valorarían), SIN frases burocráticas (no digas Oficina de Partes, con fecha...), SIN jerga técnica (no digas Q1-Q5, quintil, macrozona ni senior), SIN corchetes [] ni comillas. Comienza exactamente con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (resume el tema en 6-10 palabras naturales), le he consultado a los habitantes de la ciudad el año '
         f'{target_date.year}'
-        ' sobre (indica el tema central); continúa con: A partir de esto sabemos que (explica el hallazgo principal y tensión central en lenguaje simple); y cierra SIEMPRE con un Call to Action en pregunta invitando a opinar en comentarios."\n'
+        ' sobre (indica el tema central); continúa con: A partir de esto observamos que las personas perciben (explica el hallazgo principal y tensión central en lenguaje simple); y cierra SIEMPRE con un Call to Action en pregunta invitando a opinar en comentarios."\n'
         "}"
     )
 
