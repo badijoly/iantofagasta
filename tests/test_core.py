@@ -221,3 +221,35 @@ def test_fastapi_web_endpoints() -> None:
     assert len(fg["dialogue"]) == 4
     assert fg["systematization"]["executive_summary"]
     assert len(fg["systematization"]["consensus_points"]) >= 2
+
+    r_map = client.get("/api/map-layers")
+    assert r_map.status_code == 200
+    mdata = r_map.json()
+    assert len(mdata["manzanas"]) > 2500
+    assert len(mdata["pois"]) >= 100
+
+    r_edu = client.get("/api/education")
+    assert r_edu.status_code == 200
+    edu = r_edu.json()
+    assert len(edu["by_macrozona"]) == 5
+    assert len(edu["by_dependencia"]) >= 3
+    assert len(edu["establecimientos"]) > 20
+
+    r_sys = client.get("/api/city-systems")
+    assert r_sys.status_code == 200
+    sys_data = r_sys.json()
+    assert len(sys_data["housing"]) == 5
+    assert len(sys_data["seia_projects"]) >= 5
+    assert len(sys_data["backtest"]["population_2017_2024"]) == 5
+
+    r_cpl = client.post(
+        "/api/coupled-scenario",
+        json={
+            "scenario_a": {"label": "Base", "target_year": 2035},
+            "scenario_b": {"label": "Intervención", "target_year": 2035, "edu_investment_boost": 0.9, "social_housing_units_yr": 2000},
+        },
+    )
+    assert r_cpl.status_code == 200
+    cpl = r_cpl.json()
+    assert cpl["deltas"]["paes_promedio_proj"] > 0
+    assert "mood_weights" in cpl["scenario_b"]

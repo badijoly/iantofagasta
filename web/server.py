@@ -22,7 +22,14 @@ if str(SRC_DIR) not in sys.path:
 from iantofagasta.agents.focus_group import FocusGroupActor, simulate_focus_group_dialogue
 from iantofagasta.agents.llm_router import check_backends, generate_empathy_map
 from iantofagasta.config import DUCKDB_PATH
+from iantofagasta.ingest.city_layers_and_sync import sync_live_environment
 from iantofagasta.models.daily_pulse import compute_daily_pulse
+from iantofagasta.scenarios.coupled_twin import (
+    CoupledScenarioParams,
+    compare_coupled_scenarios,
+    run_backtest_validation,
+    run_coupled_scenario,
+)
 from iantofagasta.scenarios.electoral_and_policy import simulate_policy_and_electoral_response
 from iantofagasta.scenarios.feedforward import STRATEGIC_FRAMEWORKS, run_feedforward_analysis
 from iantofagasta.scenarios.futures_chat import run_futures_chat
@@ -87,6 +94,11 @@ class FocusGroupRequest(BaseModel):
     actors: list[FocusGroupActor] = Field(default_factory=list)
     rounds: int = 2
     backend: Literal["auto", "ollama", "gemini", "offline"] = "auto"
+
+
+class CoupledCompareRequest(BaseModel):
+    scenario_a: CoupledScenarioParams
+    scenario_b: CoupledScenarioParams | None = None
 
 
 @app.get("/")
@@ -291,3 +303,77 @@ def post_focus_group(req: FocusGroupRequest) -> dict:
         backend=req.backend,
     )
     return res.model_dump()
+
+
+@app.post("/api/sync-live")
+def post_sync_live() -> dict:
+    return sync_live_environment()
+
+
+@app.get("/api/map-layers")
+def get_map_layers() -> dict:
+    with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
+        mz = con.execute(
+            """
+            SELECT ROUND(centroid_lon, 5) AS lon,
+                   ROUND(centroid_lat, 5) AS lat,
+                   macrozona,
+                   COALESCE(n_per, 0) AS pop,
+                   ROUND(COALESCE(c24_precarious_share, 0) * 100, 1) AS precariedad_pct,
+                   ROUND(COALESCE(prom_escolaridad18, 11.5), 1) AS escolaridad,
+                   ROUND(COALESCE(dist_health_m, 0), 0) AS dist_salud_m,
+                   ROUND(COALESCE(dist_school_m, 0), 0) AS dist_escuela_m,
+                   ROUND(COALESCE(dist_police_m, 0), 0) AS dist_policia_m,
+                   ROUND(COALESCE(dist_park_m, 0), 0) AS dist_parque_m
+            FROM geo_manzanas
+            WHERE centroid_lon IS NOT NULL AND centroid_lat IS NOT NULL
+            """
+        ).df().to_dict(orient="records")
+        pub_pois = con.execute(
+            "SELECT name, domain, subcategory, macrozona, ROUND(lat, 5) AS lat, ROUND(lon, 5) AS lon FROM public_services_pois"
+        ).df().to_dict(orient="records")
+        parks = con.execute(
+            "SELECT name, 'Áreas Verdes' AS domain, category AS subcategory, '' AS macrozona, ROUND(lat, 5) AS lat, ROUND(lon, 5) AS lon FROM geo_urban_pois WHERE category LIKE '%Parque%'"
+        ).df().to_dict(orient="records")
+    return {"manzanas": mz, "pois": pub_pois + parks}
+
+
+@app.get("/api/education")
+def get_education() -> dict:
+    with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
+        by_mz = con.execute("SELECT * FROM edu_macrozona_summary ORDER BY matricula_total DESC").df().fillna(0).to_dict(orient="records")
+        by_dep = con.execute("SELECT * FROM edu_dependencia_summary ORDER BY matricula_total DESC").df().fillna(0).to_dict(orient="records")
+        est = con.execute(
+            """
+            SELECT name, nivel, dependencia, macrozona, matricula_est,
+                   simce_lectura, simce_matematica, paes_lectura, paes_m1, paes_promedio,
+                   idps_convivencia, tasa_continuidad_sup_pct
+            FROM edu_establecimientos
+            ORDER BY matricula_est DESC
+            LIMIT 80
+            """
+        ).df().fillna(0).to_dict(orient="records")
+    return {"by_macrozona": by_mz, "by_dependencia": by_dep, "establecimientos": est}
+
+
+@app.get("/api/city-systems")
+def get_city_systems() -> dict:
+    with duckdb.connect(str(DUCKDB_PATH), read_only=True) as con:
+        housing = con.execute("SELECT * FROM ref_housing_camps_macrozona").df().to_dict(orient="records")
+        safety = con.execute("SELECT * FROM ref_safety_health_sinim").df().to_dict(orient="records")
+        seia = con.execute("SELECT * FROM ref_seia_projects").df().to_dict(orient="records")
+        mobility = con.execute("SELECT * FROM ref_mobility_corridors").df().to_dict(orient="records")
+    return {
+        "housing": housing,
+        "safety_sinim": safety,
+        "seia_projects": seia,
+        "mobility": mobility,
+        "backtest": run_backtest_validation(),
+    }
+
+
+@app.post("/api/coupled-scenario")
+def post_coupled_scenario(req: CoupledCompareRequest) -> dict:
+    if req.scenario_b is not None:
+        return compare_coupled_scenarios(req.scenario_a, req.scenario_b)
+    return {"scenario_a": run_coupled_scenario(req.scenario_a)}

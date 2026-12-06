@@ -8,8 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="/static/app.css" />
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
   <!-- Pinned Scroll Bar -->
@@ -25,6 +27,7 @@
       <span id="pin-pop">👥 — hab.</span>
       <span id="pin-bahia">🌊 Bahía San Jorge — °C</span>
       <span id="pin-air">🌡️ Aire — °C</span>
+      <button class="badge-pill" id="btn-sync-live" style="cursor:pointer;color:var(--mint);border-color:rgba(46,242,184,0.35);">⚡ Sincronizar En Vivo</button>
       <span class="badge-pill" id="pin-ai">🤖 Detectando IA...</span>
     </div>
   </header>

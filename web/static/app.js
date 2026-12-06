@@ -6,6 +6,8 @@ let ACTIVE_MOD = "consultor";
 const CHAT_HISTORY = [];
 let LAST_CONSULTOR_SCENARIO = localStorage.getItem("iantofagasta_last_scenario") || "";
 let EMPATHY_SUBTAB = "mapa";
+let ACTIVE_COUPLED_STATE = null;
+let LEAFLET_MAP = null;
 let FG_ACTORS = [
   { name: "Dirigenta Vecinal Norte", macrozona: "Norte", quintil: "Q1", role_note: "Junta de vecinos y familias" },
   { name: "Comerciante Centro", macrozona: "Centro-Norte", quintil: "Q3", role_note: "Pyme local / comercio" },
@@ -15,9 +17,12 @@ let FG_ACTORS = [
 
 const MODULES = [
   { id: "consultor", label: "💬 Consultor General", desc: "Preguntas abiertas, segmentación en 10 criterios, condiciones opcionales y futurología hasta 2050." },
+  { id: "simulador_global", label: "⚡ Simulador Global & A/B", desc: "14 parámetros acoplados (economía, agua, vivienda, educación, seguridad) + comparador A vs. B." },
   { id: "feedforward", label: "🔭 FeedForward Estratégico", desc: "Cruce prospectivo con ERI, EMRA, ERD, ECLP 2050 y Corredor Bioceánico de Capricornio." },
   { id: "ciudad_viva", label: "🏙️ Ciudad Viva & Democracia", desc: "Simulación animada sobre 3.171 manzanas reales de Antofagasta y termómetro democrático." },
-  { id: "territorio", label: "🗺️ Territorio & Manzanas", desc: "Distribución territorial por macrozona, Censo 2024 (401.096 hab.) y equipamiento urbano." },
+  { id: "territorio", label: "🗺️ Mapa & Territorio", desc: "Mapa interactivo Leaflet sobre 3.184 manzanas censales, colegios, CESFAM, seguridad y parques." },
+  { id: "educacion", label: "🎓 Educación & Servicios", desc: "Matrícula, SIMCE, PAES/PSU, IDPS y red de establecimientos, salud y servicios públicos." },
+  { id: "vivienda_seia", label: "🏗️ Vivienda, Movilidad & SEIA", desc: "Campamentos, arriendo, corredores viales, cartera SEIA, SINIM y validación histórica 2017–2024." },
   { id: "clima", label: "🌡️ Clima & Bahía San Jorge", desc: "Serie histórica ERA5 (2000–2026), pronóstico El Niño y temperatura marina." },
   { id: "adaptacion", label: "👥 Adaptación Ambiental", desc: "Simulador multi-año (2026–2050) diferenciando aire urbano, Bahía San Jorge, UV y PM10." },
   { id: "empatia", label: "🧠 Agentes IA & Empatía", desc: "Mapas de empatía y Focus Groups simulados sobre el escenario planteado en Consultor General." },
@@ -213,7 +218,7 @@ function readFilters(prefix) {
   return out;
 }
 
-function renderActiveModule() {
+async function renderActiveModule() {
   const meta = MODULES.find((m) => m.id === ACTIVE_MOD);
   document.getElementById("module-hero").innerHTML = `
     <div class="f-num">Módulo Activo</div>
@@ -347,7 +352,206 @@ function renderActiveModule() {
       </div>
     `;
     startLivingCityCanvas();
-  } else if (ACTIVE_MOD === "territorio" || ACTIVE_MOD === "adaptacion") {
+  } else if (ACTIVE_MOD === "simulador_global") {
+    panel.innerHTML = `
+      <div class="pulse-narrative">
+        <strong>Acoplamiento Sistémico & Comparador A vs. B</strong>: ajusta los 14 parámetros de futuro para comparar un <strong>Escenario A (Tendencial)</strong> frente a tu <strong>Escenario B (Intervención)</strong>. Al ejecutar, también actualiza en tiempo real los pesos emocionales de <strong>Ciudad Viva & Democracia</strong>.
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>📅 Año Objetivo (2026–2050)</label><input type="number" id="sg_year" value="2035" min="2026" max="2050"/></div>
+        <div class="field"><label>🗺️ Foco Territorial</label><select id="sg_mz"><option value="Todas">Todas</option>${OVERVIEW.filter_options.macrozona.map((m) => `<option>${m}</option>`).join("")}</select></div>
+        <div class="field"><label>⛏️ Ciclo Cobre/Litio (%)</label><input type="number" id="sg_cu" value="12" min="-20" max="30" step="2"/></div>
+        <div class="field"><label>🤖 Automatización Minera (%)</label><input type="number" id="sg_auto" value="20" min="0" max="50" step="5"/></div>
+        <div class="field"><label>🏘️ Inflación Arriendo (%)</label><input type="number" id="sg_rent" value="4.0" min="0" max="15" step="0.5"/></div>
+        <div class="field"><label>🧱 Vivienda Social / año</label><input type="number" id="sg_hou" value="1600" min="0" max="3000" step="100"/></div>
+        <div class="field"><label>🚌 Mejora Transporte Público (0–1)</label><input type="number" id="sg_tr" value="0.7" min="0" max="1" step="0.05"/></div>
+        <div class="field"><label>🌳 Áreas Verdes (+m²/hab)</label><input type="number" id="sg_gr" value="2.2" min="0" max="4" step="0.2"/></div>
+        <div class="field"><label>💧 Agua Desalada Urbana (%)</label><input type="number" id="sg_wat" value="90" min="40" max="100" step="5"/></div>
+        <div class="field"><label>🌫️ Reducción PM10 (%)</label><input type="number" id="sg_pm" value="25" min="0" max="50" step="5"/></div>
+        <div class="field"><label>🌡️ Anomalía Tmax (°C)</label><input type="number" id="sg_tm" value="1.1" min="0" max="3.5" step="0.1"/></div>
+        <div class="field"><label>🎓 Inversión Educación (0–1)</label><input type="number" id="sg_edu" value="0.7" min="0" max="1" step="0.05"/></div>
+        <div class="field"><label>🏥 Capacidad CESFAM (0–1)</label><input type="number" id="sg_ces" value="0.65" min="0" max="1" step="0.05"/></div>
+        <div class="field"><label>🛡️ Seguridad y Luminarias (0–1)</label><input type="number" id="sg_saf" value="0.7" min="0" max="1" step="0.05"/></div>
+        <div class="field"><label>🗳️ Presupuesto Participativo (%)</label><input type="number" id="sg_par" value="8" min="0" max="15" step="1"/></div>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
+        <label style="font-size:0.84rem;"><input type="checkbox" id="sg_sub" checked/> Subsidio Agua/Luz Q1–Q2 en Escenario B</label>
+        <button class="btn-primary" id="sg_run">Comparar Tendencial (A) vs. Intervención (B)</button>
+      </div>
+      <div id="sg_out"></div>
+    `;
+    const runCoupled = async () => {
+      const y = Number(document.getElementById("sg_year").value);
+      const mz = document.getElementById("sg_mz").value;
+      const baseA = {
+        label: "A · Tendencial", target_year: y, territorial_focus: "Todas",
+        copper_lithium_cycle_pct: 2, mining_automation_pct: 25, rent_inflation_pct: 6.5,
+        social_housing_units_yr: 450, public_transit_improvement: 0.2, green_areas_m2_gain: 0.4,
+        desalination_urban_share_pct: 70, utility_subsidy_q1_q2: false, pm10_reduction_pct: 5,
+        tmax_anomaly_c: Number(document.getElementById("sg_tm").value),
+        edu_investment_boost: 0.2, cesfam_capacity_boost: 0.2, public_safety_lighting_boost: 0.2, participatory_budget_pct: 2,
+      };
+      const intB = {
+        label: "B · Intervención", target_year: y, territorial_focus: mz,
+        copper_lithium_cycle_pct: Number(document.getElementById("sg_cu").value),
+        mining_automation_pct: Number(document.getElementById("sg_auto").value),
+        rent_inflation_pct: Number(document.getElementById("sg_rent").value),
+        social_housing_units_yr: Number(document.getElementById("sg_hou").value),
+        public_transit_improvement: Number(document.getElementById("sg_tr").value),
+        green_areas_m2_gain: Number(document.getElementById("sg_gr").value),
+        desalination_urban_share_pct: Number(document.getElementById("sg_wat").value),
+        utility_subsidy_q1_q2: document.getElementById("sg_sub").checked,
+        pm10_reduction_pct: Number(document.getElementById("sg_pm").value),
+        tmax_anomaly_c: Number(document.getElementById("sg_tm").value),
+        edu_investment_boost: Number(document.getElementById("sg_edu").value),
+        cesfam_capacity_boost: Number(document.getElementById("sg_ces").value),
+        public_safety_lighting_boost: Number(document.getElementById("sg_saf").value),
+        participatory_budget_pct: Number(document.getElementById("sg_par").value),
+      };
+      const res = await fetch("/api/coupled-scenario", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario_a: baseA, scenario_b: intB }),
+      }).then((r) => r.json());
+      ACTIVE_COUPLED_STATE = res.scenario_b;
+      const ka = res.scenario_a.kpis, kb = res.scenario_b.kpis, d = res.deltas;
+      const rows = [
+        ["Felicidad Ciudadana (/10)", ka.happiness_10, kb.happiness_10, d.happiness_10],
+        ["Calidad de Vida (/10)", ka.qol_10, kb.qol_10, d.qol_10],
+        ["Pobreza Multidimensional (%)", ka.poverty_multidim_pct, kb.poverty_multidim_pct, d.poverty_multidim_pct],
+        ["Salud Democrática (0–100)", ka.democracy_index, kb.democracy_index, d.democracy_index],
+        ["Percepción Seguridad (%)", ka.safety_perception_pct, kb.safety_perception_pct, d.safety_perception_pct],
+        ["SIMCE Lectura (pts)", ka.simce_lectura_proj, kb.simce_lectura_proj, d.simce_lectura_proj],
+        ["PAES Promedio (pts)", ka.paes_promedio_proj, kb.paes_promedio_proj, d.paes_promedio_proj],
+        ["PM10 Urbano (µg/m³)", ka.pm10_ugm3, kb.pm10_ugm3, d.pm10_ugm3],
+        ["Urgencias Resp. (/10k hab.)", ka.urgencias_resp_10k, kb.urgencias_resp_10k, d.urgencias_resp_10k],
+        ["Aprobación Electoral (%)", ka.approval_pct, kb.approval_pct, d.approval_pct],
+      ];
+      document.getElementById("sg_out").innerHTML = `
+        <p class="muted" style="margin-bottom:10px;">Escenario B acoplado a <strong>Ciudad Viva</strong>: Feliz ${(res.scenario_b.mood_weights.feliz * 100).toFixed(0)}% · Cívica ${(res.scenario_b.mood_weights.civica * 100).toFixed(0)}% · Demanda ${(res.scenario_b.mood_weights.demanda * 100).toFixed(0)}% · Estrés ${(res.scenario_b.mood_weights.estres * 100).toFixed(0)}%.</p>
+        <table class="data-tbl">
+          <thead><tr><th>Indicador Sistémico (${y})</th><th>A · Tendencial</th><th>B · Intervención</th><th>Delta (B − A)</th></tr></thead>
+          <tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td><strong>${r[2]}</strong></td><td style="color:${r[3] >= 0 ? "#2ef2b8" : "#fb7185"};">${r[3] >= 0 ? "+" : ""}${r[3]}</td></tr>`).join("")}</tbody>
+        </table>
+      `;
+    };
+    runCoupled();
+    document.getElementById("sg_run").onclick = runCoupled;
+  } else if (ACTIVE_MOD === "territorio") {
+    panel.innerHTML = `
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div class="field"><label>🎨 Colorear manzanas por</label>
+          <select id="map_metric">
+            <option value="precariedad_pct">Precariedad Habitacional (%)</option>
+            <option value="escolaridad">Escolaridad Promedio (años)</option>
+            <option value="dist_salud_m">Distancia a Salud / CESFAM (m)</option>
+            <option value="dist_escuela_m">Distancia a Escuela / Liceo (m)</option>
+            <option value="dist_policia_m">Distancia a Seguridad / Policía (m)</option>
+          </select>
+        </div>
+        <div class="field"><label>📍 Capas de Servicios Públicos</label>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;padding-top:8px;font-size:0.8rem;">
+            <label><input type="checkbox" class="poi-chk" value="Educación" checked/> 🎓 Educación</label>
+            <label><input type="checkbox" class="poi-chk" value="Salud" checked/> 🏥 Salud</label>
+            <label><input type="checkbox" class="poi-chk" value="Seguridad y Emergencia" checked/> 🛡️ Seguridad</label>
+            <label><input type="checkbox" class="poi-chk" value="Áreas Verdes"/> 🌳 Parques</label>
+          </div>
+        </div>
+      </div>
+      <div id="leaflet-map" style="height:490px;border-radius:14px;border:1px solid var(--border);overflow:hidden;background:#090d14;"></div>
+    `;
+    const mdata = await fetch("/api/map-layers").then((r) => r.json());
+    if (LEAFLET_MAP) { LEAFLET_MAP.remove(); LEAFLET_MAP = null; }
+    LEAFLET_MAP = L.map("leaflet-map").setView([-23.65, -70.40], 12);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { attribution: "&copy; OpenStreetMap &copy; CARTO", maxZoom: 18 }).addTo(LEAFLET_MAP);
+    const blockLayer = L.layerGroup().addTo(LEAFLET_MAP);
+    const poiLayer = L.layerGroup().addTo(LEAFLET_MAP);
+
+    const drawBlocks = () => {
+      blockLayer.clearLayers();
+      const metric = document.getElementById("map_metric").value;
+      for (const b of mdata.manzanas) {
+        const val = Number(b[metric] || 0);
+        let color = "#2ef2b8";
+        if (metric === "escolaridad") {
+          color = val >= 12.5 ? "#2ef2b8" : (val >= 11 ? "#ffe066" : "#fb7185");
+        } else if (metric === "precariedad_pct") {
+          color = val > 18 ? "#fb7185" : (val > 6 ? "#ffe066" : "#2ef2b8");
+        } else {
+          color = val > 1200 ? "#fb7185" : (val > 600 ? "#ffe066" : "#2ef2b8");
+        }
+        L.circleMarker([b.lat, b.lon], { radius: 2.3, color, fillColor: color, fillOpacity: 0.55, weight: 0 })
+          .bindPopup(`<strong>${b.macrozona}</strong><br/>Pob. Censo 2024: ${b.pop}<br/>Precariedad: ${b.precariedad_pct}%<br/>Escolaridad: ${b.escolaridad} años<br/>Dist. Salud: ${b.dist_salud_m}m · Escuela: ${b.dist_escuela_m}m`)
+          .addTo(blockLayer);
+      }
+    };
+    const drawPois = () => {
+      poiLayer.clearLayers();
+      const activeDoms = new Set([...document.querySelectorAll(".poi-chk:checked")].map((c) => c.value));
+      const domColor = { "Educación": "#68e1fd", "Salud": "#fb7185", "Seguridad y Emergencia": "#ffe066", "Servicios Públicos y Cívicos": "#f5a3ff", "Áreas Verdes": "#2ef2b8" };
+      for (const p of mdata.pois) {
+        if (!activeDoms.has(p.domain)) continue;
+        const col = domColor[p.domain] || "#ffffff";
+        L.circleMarker([p.lat, p.lon], { radius: 5, color: "#0e1015", weight: 1.2, fillColor: col, fillOpacity: 0.92 })
+          .bindPopup(`<strong>${p.name}</strong><br/>${p.domain} · ${p.subcategory}`)
+          .addTo(poiLayer);
+      }
+    };
+    drawBlocks();
+    drawPois();
+    document.getElementById("map_metric").onchange = drawBlocks;
+    document.querySelectorAll(".poi-chk").forEach((c) => c.onchange = drawPois);
+  } else if (ACTIVE_MOD === "educacion") {
+    const edu = await fetch("/api/education").then((r) => r.json());
+    panel.innerHTML = `
+      <div class="form-grid" style="margin-bottom:16px;">
+        <div id="edu_simce_chart" style="height:300px;"></div>
+        <div id="edu_dep_chart" style="height:300px;"></div>
+      </div>
+      <div class="field" style="margin-bottom:8px;"><label>📊 Resumen Territorial de Educación (Censo 2024 + OSM + MINEDUC/SIMCE/PAES)</label></div>
+      <table class="data-tbl" style="margin-bottom:18px;">
+        <thead><tr><th>Macrozona</th><th>Establec.</th><th>Matrícula Est.</th><th>Pob. 6–17</th><th>Escolaridad 18+</th><th>SIMCE Lect.</th><th>SIMCE Mat.</th><th>PAES Prom.</th><th>Dist. Escuela</th></tr></thead>
+        <tbody>${edu.by_macrozona.map((r) => `<tr><td>${r.macrozona}</td><td>${r.establecimientos}</td><td>${Number(r.matricula_total).toLocaleString("es-CL")}</td><td>${(Number(r.poblacion_6_13) + Number(r.poblacion_14_17)).toLocaleString("es-CL")}</td><td>${r.escolaridad_18_prom} años</td><td>${r.simce_lectura_prom}</td><td>${r.simce_matematica_prom}</td><td><strong>${r.paes_promedio}</strong></td><td>${r.dist_escuela_m_prom} m</td></tr>`).join("")}</tbody>
+      </table>
+      <div class="field" style="margin-bottom:8px;"><label>🏫 Establecimientos y Entidades Educacionales (Top 25 por matrícula)</label></div>
+      <table class="data-tbl">
+        <thead><tr><th>Establecimiento</th><th>Nivel</th><th>Dependencia</th><th>Macrozona</th><th>Matrícula</th><th>SIMCE L/M</th><th>PAES Prom.</th><th>IDPS Conv.</th></tr></thead>
+        <tbody>${edu.establecimientos.slice(0, 25).map((e) => `<tr><td>${e.name}</td><td>${e.nivel}</td><td>${e.dependencia}</td><td>${e.macrozona}</td><td>${e.matricula_est}</td><td>${e.simce_lectura || "—"} / ${e.simce_matematica || "—"}</td><td>${e.paes_promedio || "—"}</td><td>${e.idps_convivencia}</td></tr>`).join("")}</tbody>
+      </table>
+    `;
+    Plotly.newPlot("edu_simce_chart", [
+      { x: edu.by_macrozona.map((r) => r.macrozona), y: edu.by_macrozona.map((r) => r.simce_lectura_prom), name: "SIMCE Lectura", type: "bar", marker: { color: "#68e1fd" } },
+      { x: edu.by_macrozona.map((r) => r.macrozona), y: edu.by_macrozona.map((r) => r.simce_matematica_prom), name: "SIMCE Matemática", type: "bar", marker: { color: "#ffe066" } },
+    ], { title: "SIMCE Promedio por Macrozona", barmode: "group", paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: { color: "#e2e8f0" } });
+    Plotly.newPlot("edu_dep_chart", [
+      { x: edu.by_dependencia.map((r) => r.dependencia), y: edu.by_dependencia.map((r) => r.paes_promedio), name: "PAES Promedio", type: "bar", marker: { color: "#2ef2b8" } },
+    ], { title: "PAES Promedio por Dependencia", paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: { color: "#e2e8f0" } });
+  } else if (ACTIVE_MOD === "vivienda_seia") {
+    const cs = await fetch("/api/city-systems").then((r) => r.json());
+    panel.innerHTML = `
+      <div class="field" style="margin-bottom:8px;"><label>🏘️ Vivienda, Campamentos (MINVU) y Arriendo por Macrozona</label></div>
+      <table class="data-tbl" style="margin-bottom:18px;">
+        <thead><tr><th>Macrozona</th><th>Hogares</th><th>Viv. Irrecuperables</th><th>Allegados</th><th>Camión Aljibe</th><th>Campamentos</th><th>Arriendo Prom.</th></tr></thead>
+        <tbody>${cs.housing.map((r) => `<tr><td>${r.macrozona}</td><td>${r.hogares_censo24.toLocaleString("es-CL")}</td><td>${r.viv_irrecuperables.toLocaleString("es-CL")}</td><td>${r.hog_allegados.toLocaleString("es-CL")}</td><td>${r.viv_camion_aljibe}</td><td>${r.campamentos_est} (~${r.familias_camp.toLocaleString("es-CL")} fam.)</td><td>$${r.arriendo_prom_clp.toLocaleString("es-CL")}</td></tr>`).join("")}</tbody>
+      </table>
+      <div class="field" style="margin-bottom:8px;"><label>🏗️ Cartera Estratégica SEIA / BIP & Presupuesto SINIM ($156.933M CLP)</label></div>
+      <table class="data-tbl" style="margin-bottom:18px;">
+        <thead><tr><th>Proyecto</th><th>Sector</th><th>Macrozona</th><th>Inversión (MUSD)</th><th>Estado</th><th>Horizonte</th></tr></thead>
+        <tbody>${cs.seia_projects.map((p) => `<tr><td>${p.proyecto}</td><td>${p.sector}</td><td>${p.macrozona}</td><td>$${p.inversion_musd}M</td><td>${p.estado}</td><td>${p.horizonte}</td></tr>`).join("")}</tbody>
+      </table>
+      <div class="field" style="margin-bottom:8px;"><label>🚌 Corredores de Movilidad & Validación Histórica Censo 2017→2024</label></div>
+      <div class="form-grid">
+        <table class="data-tbl">
+          <thead><tr><th>Corredor</th><th>Flujo/día</th><th>Vel. Punta</th><th>Carga TP</th></tr></thead>
+          <tbody>${cs.mobility.map((m) => `<tr><td>${m.corredor}</td><td>${m.flujo_estimado_dia.toLocaleString("es-CL")}</td><td>${m.vel_punta_kmh} km/h</td><td>${m.carga_tp_pct}%</td></tr>`).join("")}</tbody>
+        </table>
+        <table class="data-tbl">
+          <thead><tr><th>Macrozona (Backtest)</th><th>Censo 2017</th><th>Censo 2024</th><th>Crecimiento</th></tr></thead>
+          <tbody>${cs.backtest.population_2017_2024.map((b) => `<tr><td>${b.macrozona}</td><td>${Number(b.pop_2017).toLocaleString("es-CL")}</td><td>${Number(b.pop_2024).toLocaleString("es-CL")}</td><td style="color:var(--mint);">+${b.crecimiento_real_pct}%</td></tr>`).join("")}</tbody>
+        </table>
+      </div>
+    `;
+  } else if (ACTIVE_MOD === "adaptacion") {
     panel.innerHTML = `
       <div class="form-grid">
         <div class="field"><label>Año inicio</label><input type="number" id="h_ys" value="2026" min="2026" max="2050"/></div>
@@ -707,13 +911,22 @@ async function startLivingCityCanvas() {
     return [padX + ny * (w - padX * 2), 76 + (1 - nx) * (h - 145)];
   }
 
-  const moodColors = ["#2EF2B8", "#2EF2B8", "#FFE066", "#F5A3FF", "#FB7185"];
+  const mw = ACTIVE_COUPLED_STATE?.mood_weights;
+  const speedMult = mw ? mw.speed_factor : 1.0;
+  const pickMoodColor = (i) => {
+    if (!mw) return ["#2EF2B8", "#2EF2B8", "#FFE066", "#F5A3FF", "#FB7185"][i % 5];
+    const r = Math.random();
+    if (r < mw.feliz) return "#2EF2B8";
+    if (r < mw.feliz + mw.civica) return "#FFE066";
+    if (r < mw.feliz + mw.civica + mw.demanda) return "#F5A3FF";
+    return "#FB7185";
+  };
   const citizens = Array.from({ length: 180 }, (_, i) => {
     const b1 = blocks[Math.floor(Math.random() * blocks.length)];
     const b2 = pickNearby(b1[1]);
     const r = Math.random();
-    const base = r < 0.52 ? 0.00029 : (r < 0.76 ? 0.00052 : 0.00013);
-    return { nx: b1[0], ny: b1[1], tx: b2[0], ty: b2[1], speed: base * (0.85 + Math.random() * 0.3), size: 2.3 + Math.random() * 1.1, color: moodColors[i % moodColors.length] };
+    const base = (r < 0.52 ? 0.00029 : (r < 0.76 ? 0.00052 : 0.00013)) * speedMult;
+    return { nx: b1[0], ny: b1[1], tx: b2[0], ty: b2[1], speed: base * (0.85 + Math.random() * 0.3), size: 2.3 + Math.random() * 1.1, color: pickMoodColor(i) };
   });
 
   function draw() {
@@ -776,6 +989,17 @@ async function boot() {
       }
     });
   });
+
+  const syncBtn = document.getElementById("btn-sync-live");
+  if (syncBtn) {
+    syncBtn.onclick = async () => {
+      syncBtn.textContent = "⏳ Sincronizando...";
+      const s = await fetch("/api/sync-live", { method: "POST" }).then((r) => r.json());
+      OVERVIEW = await fetch("/api/overview").then((r) => r.json());
+      renderOverview();
+      syncBtn.textContent = s.weather_ok ? `⚡ En Vivo (${s.live_temp_c}°C · PM10 ${s.live_pm10})` : "⚡ Sincronizado";
+    };
+  }
 }
 
 boot();
