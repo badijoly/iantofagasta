@@ -196,7 +196,8 @@ def _compose_rrss_script(
     return (
         f"He construido un gemelo digital de Antofagasta y a partir de la noticia {news_clause}, "
         f"le he consultado a los habitantes de la ciudad el año {target_year} sobre {tema}. "
-        f"A partir de esto sabemos que {hallazgo}."
+        f"A partir de esto sabemos que {hallazgo}. "
+        f"¿Y tú qué opinas: esto mejorará la vida en {mz_plain} o profundizará las brechas en Antofagasta? Te leo en los comentarios."
     )
 
 
@@ -452,9 +453,9 @@ def simulate_news_future_projection(
         '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["frase completa...", "frase completa..."], "sees": ["frase completa...", "frase completa..."], "hears": ["frase completa...", "frase completa..."], "says_and_does": ["frase completa...", "frase completa..."], "pains": ["frase completa...", "frase completa..."], "gains": ["frase completa...", "frase completa..."]},\n'
         '    ... (3 públicos claramente distintos relevantes para la noticia y filtros)\n'
         "  ],\n"
-        '  "rrss_video_script": "Redacta un guión fluido de divulgación para video corto (< 40 seg, 60-85 palabras) basado EXCLUSIVAMENTE en la NOTICIA ingresada y en los hallazgos generados. Usa lenguaje natural y directo, SIN frases burocráticas (no digas Oficina de Partes, con fecha...), SIN jerga técnica (no digas Q1-Q5, quintil, macrozona ni senior), SIN corchetes [] ni comillas. Comienza exactamente con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (resume el tema en 6-10 palabras naturales), le he consultado a los habitantes de la ciudad el año '
+        '  "rrss_video_script": "Redacta un guión fluido de divulgación para video corto (< 40 seg, 65-90 palabras) basado EXCLUSIVAMENTE en la NOTICIA ingresada y en los hallazgos generados. Usa lenguaje natural y directo, SIN frases burocráticas (no digas Oficina de Partes, con fecha...), SIN jerga técnica (no digas Q1-Q5, quintil, macrozona ni senior), SIN corchetes [] ni comillas. Comienza exactamente con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (resume el tema en 6-10 palabras naturales), le he consultado a los habitantes de la ciudad el año '
         f'{target_date.year}'
-        ' sobre (indica el tema central), y cierra con: A partir de esto sabemos que (explica el hallazgo principal y tensión central en lenguaje simple)."\n'
+        ' sobre (indica el tema central); continúa con: A partir de esto sabemos que (explica el hallazgo principal y tensión central en lenguaje simple); y cierra SIEMPRE con un Call to Action en pregunta invitando a opinar en comentarios."\n'
         "}"
     )
 
@@ -533,6 +534,8 @@ def simulate_news_future_projection(
         )
     else:
         final_script = raw_script
+        if "?" not in final_script and "comentarios" not in final_script.lower():
+            final_script = final_script.rstrip(".") + ". ¿Y tú qué opinas sobre este futuro para Antofagasta? Te leo en los comentarios."
 
     return NewsFutureProjection(
         target_date=target_date.isoformat(),
