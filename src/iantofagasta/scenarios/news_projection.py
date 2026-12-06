@@ -70,6 +70,64 @@ def _extract_news_snippet(news_text: str, max_len: int = 180) -> str:
     return clean if len(clean) <= max_len else clean[: max_len - 3] + "..."
 
 
+def _summarize_news_for_speech(news_text: str) -> str:
+    """Turn raw news headline/body into a natural spoken clause without quotes or ellipses."""
+    clean = " ".join(news_text.strip().split()).rstrip(".,;:")
+    first_sent = clean.split(".")[0].strip()
+    words = first_sent.split()
+    if len(words) > 15:
+        first_sent = " ".join(words[:15])
+    if first_sent:
+        first_sent = first_sent[0].lower() + first_sent[1:]
+    return f"de que {first_sent}"
+
+
+def _compose_rrss_script(
+    news_text: str,
+    target_year: int,
+    proj_pop: int,
+    mz: str,
+    age: str,
+    q: str,
+    sector: str,
+    opinion_synthesis: str,
+    consensus_and_cleavages: list[str],
+    maps: list[dict],
+) -> str:
+    """Redact a fluent <40s RRSS spoken script synthesized from the generated simulation data."""
+    news_clause = _summarize_news_for_speech(news_text)
+    pop_k = f"{round(proj_pop / 1000):,} mil".replace(",", ".")
+    tema = f"cómo cambia su costo de vida, el empleo en {sector} y los servicios en {mz}"
+
+    # Extract concrete finding from consensus/pains/opinion_synthesis
+    pain_hint = ""
+    if maps and isinstance(maps[0], dict) and maps[0].get("pains"):
+        pain_hint = str(maps[0]["pains"][0]).rstrip(".").lower()
+    cons_hint = ""
+    if consensus_and_cleavages:
+        cons_hint = str(consensus_and_cleavages[0]).replace("Consenso:", "").strip().rstrip(".").lower()
+
+    if pain_hint and cons_hint:
+        hallazgo = (
+            f"con {pop_k} habitantes proyectados, el grupo {q} ({age}) teme {pain_hint}, "
+            f"por lo que exige {cons_hint} para respaldar el cambio"
+        )
+    elif opinion_synthesis:
+        clean_syn = opinion_synthesis.strip().rstrip(".")
+        hallazgo = clean_syn[0].lower() + clean_syn[1:]
+    else:
+        hallazgo = (
+            f"con {pop_k} habitantes proyectados, la ciudadanía exige alivio al presupuesto familiar "
+            f"y equidad territorial real entre el norte, centro y sur de la ciudad"
+        )
+
+    return (
+        f"He construido un gemelo digital de Antofagasta y a partir de la noticia {news_clause}, "
+        f"le he consultado a los habitantes de la ciudad el año {target_year} sobre {tema}. "
+        f"A partir de esto sabemos que {hallazgo}."
+    )
+
+
 def _deterministic_news_projection(
     news_text: str,
     target_date: date,
@@ -239,14 +297,20 @@ def _deterministic_news_projection(
                 ],
             },
         ],
-        "rrss_video_script": (
-            f"He construido un gemelo digital de Antofagasta y a partir de la noticia '{_extract_news_snippet(news_text, 95)}', "
-            f"le he consultado a los habitantes de la ciudad el año {yr} sobre cómo impacta su vida diaria en {mz} "
-            f"y en el empleo en {sector}. "
-            f"A partir de esto sabemos que, con {proj_pop:,} habitantes proyectados, la ciudadanía condiciona su respaldo "
-            f"a tres cosas concretas: aliviar el costo de vida del hogar, garantizar equidad territorial entre el Norte, Centro y Sur, "
-            f"y cumplir plazos reales en servicios y oportunidades."
-        ).replace(",", "."),
+        "rrss_video_script": _compose_rrss_script(
+            news_text=news_text,
+            target_year=yr,
+            proj_pop=proj_pop,
+            mz=mz,
+            age=age,
+            q=q,
+            sector=sector,
+            opinion_synthesis="",
+            consensus_and_cleavages=[
+                "Consenso: urgencia de transparencia territorial y retorno visible en barrios más allá del eje céntrico."
+            ],
+            maps=[{"pains": ["pérdida de poder adquisitivo y largos tiempos de desplazamiento"]}],
+        ),
     }
 
 
@@ -298,9 +362,9 @@ def simulate_news_future_projection(
         '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["...", "..."], "sees": ["...", "..."], "hears": ["...", "..."], "says_and_does": ["...", "..."], "pains": ["...", "..."], "gains": ["...", "..."]},\n'
         '    ... (3 públicos distintos relevantes para la noticia y filtros)\n'
         "  ],\n"
-        '  "rrss_video_script": "Redacta un guión hablado de máximo 85 palabras (menos de 40 segundos), SIN usar corchetes [] ni plantillas sin rellenar. Debe comenzar exactamente con: He construido un gemelo digital de Antofagasta y a partir de la noticia <resume la noticia en 10 palabras>, le he consultado a los habitantes de la ciudad el año '
+        '  "rrss_video_script": "Redacta un guión informativo fluido y natural para video corto (< 40 seg, 65-85 palabras), SIN corchetes [] ni comillas literales de la noticia. Usa exactamente esta estructura de dos párrafos hablados (ejemplo de tono, adáptalo 100% a los datos simulados): \'He construido un gemelo digital de Antofagasta y a partir de la noticia sobre la ampliación portuaria y la nueva planta desaladora, le he consultado a los habitantes de la ciudad el año '
         f'{target_date.year}'
-        ' sobre <tema central en 8 palabras>. A partir de esto sabemos que <síntesis concreta con cifras y hallazgos reales del análisis>."\n'
+        ' sobre cómo cambia su empleo, el costo de vida y los servicios en su barrio. A partir de esto sabemos que, con más de 470 mil habitantes proyectados, la ciudadanía valora el impulso económico pero exige aliviar el gasto del hogar y asegurar equidad territorial.\'"\n'
         "}"
     )
 
@@ -342,22 +406,26 @@ def simulate_news_future_projection(
     )["rrss_video_script"]
 
     raw_script = (data.get("rrss_video_script") or "").strip()
-    has_placeholders = ("[" in raw_script) or ("]" in raw_script)
+    has_placeholders = ("[" in raw_script) or ("]" in raw_script) or ("<" in raw_script)
     valid_prefix = raw_script.startswith("He construido un gemelo digital de Antofagasta")
     if not raw_script or has_placeholders or not valid_prefix or len(raw_script) < 90:
         da_obj = DiscourseAnalysis(**data.get("discourse_analysis", {}))
         mz_lbl = ", ".join(filters.get("macrozona") or [metrics.get("top_macrozona", "Antofagasta")])
-        synth = (da_obj.opinion_synthesis or "").strip()
-        if synth and "[" not in synth and "]" not in synth:
-            short_synth = synth if len(synth) <= 210 else synth[:207].rsplit(" ", 1)[0] + "..."
-            pop_str = f"{proj_pop:,}".replace(",", ".")
-            final_script = (
-                f"He construido un gemelo digital de Antofagasta y a partir de la noticia '{_extract_news_snippet(news_text, 90)}', "
-                f"le he consultado a los habitantes de la ciudad el año {target_date.year} sobre su impacto territorial y cotidiano en {mz_lbl}. "
-                f"A partir de esto sabemos que, con {pop_str} habitantes proyectados, {short_synth[0].lower()}{short_synth[1:]}"
-            )
-        else:
-            final_script = fallback_script
+        q_lbl = ", ".join(filters.get("quintil") or [metrics.get("top_quintil", "todos los quintiles")])
+        age_lbl = ", ".join(filters.get("age_group") or ["todos los tramos"])
+        sec_lbl = ", ".join(filters.get("economic_sector") or ["servicios, comercio y minería"])
+        final_script = _compose_rrss_script(
+            news_text=news_text,
+            target_year=target_date.year,
+            proj_pop=proj_pop,
+            mz=mz_lbl,
+            age=age_lbl,
+            q=q_lbl,
+            sector=sec_lbl,
+            opinion_synthesis=da_obj.opinion_synthesis,
+            consensus_and_cleavages=da_obj.consensus_and_cleavages,
+            maps=data.get("osterwalder_empathy_maps", []),
+        )
     else:
         final_script = raw_script
 
