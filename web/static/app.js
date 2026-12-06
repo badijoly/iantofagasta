@@ -188,12 +188,67 @@ function renderContextRibbon() {
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       ${LAST_CONSULTOR_SCENARIO ? `<button class="nav-btn" id="rib_to_emp" style="padding:5px 11px;font-size:0.74rem;">🧠 Llevar a Empatía / Focus</button>` : ""}
       ${ACTIVE_COUPLED_STATE ? `<button class="nav-btn" id="rib_reset" style="padding:5px 11px;font-size:0.74rem;">↺ Restablecer a Hoy</button>` : ""}
+      <button class="nav-btn" id="rib_export_pdf" style="padding:5px 11px;font-size:0.74rem;border-color:rgba(103,232,249,0.45);color:var(--sky);">📄 Exportar PDF</button>
     </div>
   `;
   const toEmp = document.getElementById("rib_to_emp");
   if (toEmp) toEmp.onclick = () => selectModule("empatia");
   const rst = document.getElementById("rib_reset");
   if (rst) rst.onclick = () => { ACTIVE_COUPLED_STATE = null; renderContextRibbon(); renderActiveModule(); };
+  const exp = document.getElementById("rib_export_pdf");
+  if (exp) exp.onclick = exportSimulationToPdf;
+}
+
+function exportSimulationToPdf() {
+  const report = document.getElementById("print-report");
+  const panel = document.getElementById("module-panel");
+  if (!report || !panel) return;
+
+  const meta = MODULES.find((m) => m.id === ACTIVE_MOD) || { label: ACTIVE_MOD, desc: "" };
+  const nowStr = new Date().toLocaleString("es-CL");
+
+  // Capture all query parameters (inputs, selects, textareas, active chips)
+  const paramsList = [];
+  panel.querySelectorAll(".field").forEach((f) => {
+    const lbl = f.querySelector("label")?.innerText?.trim();
+    const inp = f.querySelector("input, select, textarea");
+    if (!lbl || !inp) return;
+    if (inp.type === "checkbox") {
+      paramsList.push(`<li><strong>${lbl}:</strong> ${inp.checked ? "Sí" : "No"}</li>`);
+    } else {
+      const val = inp.tagName === "SELECT" ? (inp.options[inp.selectedIndex]?.text || inp.value) : inp.value;
+      if (val && val.trim()) {
+        paramsList.push(`<li><strong>${lbl}:</strong> ${val.replace(/\n/g, "<br/>")}</li>`);
+      }
+    }
+  });
+  panel.querySelectorAll(".chip-group").forEach((cg) => {
+    const sel = [...cg.querySelectorAll(".chip.selected")].map((c) => c.innerText.trim());
+    if (sel.length) paramsList.push(`<li><strong>Selección (${cg.id}):</strong> ${sel.join(", ")}</li>`);
+  });
+
+  // Capture rendered results container (or full panel if no dedicated output box)
+  const outEl = panel.querySelector("#nf_out, #ff_out, #sg_out, #fg_out, #em_out, #h_out, #el_out, #chat_box") || panel;
+  const resultsHtml = outEl.innerHTML && outEl.innerHTML.trim()
+    ? outEl.innerHTML
+    : `<p><em>Sin resultados generados aún en este módulo.</em></p>`;
+
+  report.innerHTML = `
+    <div class="pr-meta">
+      <h1 style="font-family:'Instrument Serif',Georgia,serif;font-size:20pt;margin-bottom:4px;">IAntofagasta · Gemelo Digital Urbano (CUT 02101)</h1>
+      <div><strong>Módulo:</strong> ${meta.label} · <strong>Exportado:</strong> ${nowStr}</div>
+      <div>${meta.desc}</div>
+    </div>
+    <div class="pr-params">
+      <strong style="display:block;margin-bottom:6px;">Parámetros de Consulta y Simulación</strong>
+      <ul style="padding-left:18px;display:flex;flex-direction:column;gap:3px;">${paramsList.join("") || "<li>Consulta estándar sin filtros adicionales</li>"}</ul>
+    </div>
+    <div class="pr-results">
+      <h2 style="font-size:13pt;margin-bottom:10px;">Resultados y Hallazgos</h2>
+      ${resultsHtml}
+    </div>
+  `;
+  window.print();
 }
 
 function renderNavbar() {
@@ -517,7 +572,10 @@ async function renderActiveModule() {
               <strong style="color:var(--gold);font-size:0.95rem;">🎬 Guión Base para Video Corto RRSS (&lt; 40 seg)</strong>
               <span class="muted" style="font-size:0.75rem;margin-left:8px;">(~${Math.max(15, Math.round((res.rrss_video_script || "").split(/\s+/).length / 2.4))} seg de locución)</span>
             </div>
-            <button class="btn-primary" id="nf_copy_script" style="padding:6px 14px;font-size:0.78rem;">📋 Copiar Guión</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-primary" id="nf_copy_script" style="padding:6px 14px;font-size:0.78rem;">📋 Copiar Guión</button>
+              <button class="nav-btn" id="nf_export_pdf" style="padding:6px 14px;font-size:0.78rem;border-color:rgba(103,232,249,0.45);color:var(--sky);">📄 Exportar Todo (PDF)</button>
+            </div>
           </div>
           <p id="nf_script_txt" style="font-size:0.92rem;line-height:1.58;color:#f8fafc;">${res.rrss_video_script || ""}</p>
         </div>
@@ -531,6 +589,8 @@ async function renderActiveModule() {
           setTimeout(() => { copyBtn.textContent = "📋 Copiar Guión"; }, 2200);
         };
       }
+      const expBtn = document.getElementById("nf_export_pdf");
+      if (expBtn) expBtn.onclick = exportSimulationToPdf;
     };
   } else if (ACTIVE_MOD === "simulador_global") {
     panel.innerHTML = `

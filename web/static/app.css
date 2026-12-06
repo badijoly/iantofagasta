@@ -571,6 +571,54 @@ table.data-tbl th { color: var(--muted); font-weight: 600; font-size: 0.75rem; }
 .ost-pains { border-top: 3px solid var(--coral); }
 .ost-gains { border-top: 3px solid var(--mint); }
 
+/* Print / Export to PDF Stylesheet (Clean White Editorial Paper) */
+#print-report { display: none; }
+@media print {
+  @page { margin: 14mm; size: A4; }
+  body { background: #ffffff !important; color: #111827 !important; font-size: 10.5pt; }
+  header.pinned-bar, section.landing-hero, #pulso-section > .section-head, #pulse-narrative,
+  #pulse-kpis, #landmark-deck, #modules-anchor, #context-ribbon, #pillar-navbar,
+  #module-navbar, #module-hero, #module-panel, .btn-primary, .nav-btn {
+    display: none !important;
+  }
+  #print-report {
+    display: block !important;
+    color: #111827 !important;
+    background: #ffffff !important;
+  }
+  #print-report h1, #print-report h2, #print-report h3, #print-report strong { color: #0f172a !important; }
+  #print-report .pr-meta {
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+    font-size: 9pt;
+    color: #475569;
+  }
+  #print-report .pr-params {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 9.5pt;
+  }
+  #print-report .kpi-box, #print-report .pulse-narrative, #print-report .osterwalder-card,
+  #print-report .ost-box, #print-report .chat-msg {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  #print-report .muted, #print-report .kpi-label, #print-report .kpi-sub { color: #475569 !important; }
+  #print-report .kpi-val, #print-report h5, #print-report code { color: #0f172a !important; }
+  #print-report .badge-pill { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; }
+  #print-report .chat-box { max-height: none !important; overflow: visible !important; border: none !important; padding: 0 !important; }
+  #print-report .bench-grid, #print-report .osterwalder-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  #print-report .focus-split { grid-template-columns: 1fr !important; }
+  #print-report table.data-tbl th, #print-report table.data-tbl td { color: #111827 !important; border-bottom: 1px solid #cbd5e1 !important; }
+}
+
 @media (max-width: 980px) {
   .frames-3x3, .kpi-grid-6, .landmark-deck, .form-grid, .pillar-navbar, .timeline-grid, .bench-grid { grid-template-columns: 1fr 1fr; }
   .focus-split { grid-template-columns: 1fr; }
