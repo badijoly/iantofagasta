@@ -393,9 +393,9 @@ def simulate_news_future_projection(
         '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["...", "..."], "sees": ["...", "..."], "hears": ["...", "..."], "says_and_does": ["...", "..."], "pains": ["...", "..."], "gains": ["...", "..."]},\n'
         '    ... (3 públicos distintos relevantes para la noticia y filtros)\n'
         "  ],\n"
-        '  "rrss_video_script": "Redacta un guión informativo de divulgación para redes sociales (< 40 seg, 65-85 palabras), cercano y sin jerga técnica (NUNCA digas Q1, quintil, macrozona o tramos etarios; di las familias de menores ingresos, los jóvenes, el sector norte, etc.), SIN corchetes [] ni comillas literales. Usa exactamente esta estructura de dos párrafos hablados: \'He construido un gemelo digital de Antofagasta y a partir de la noticia sobre la ampliación portuaria y la nueva planta desaladora, le he consultado a los habitantes de la ciudad el año '
+        '  "rrss_video_script": "Redacta un guión de divulgación para video corto (< 40 seg, 65-85 palabras) basado EXCLUSIVAMENTE en la NOTICIA ingresada y en los hallazgos que acabas de generar arriba. Usa lenguaje sencillo y cercano, SIN jerga técnica (no digas Q1-Q5, quintil, macrozona ni tramos), SIN corchetes [] ni comillas. Estructura obligatoria: comienza con \'He construido un gemelo digital de Antofagasta y a partir de la noticia de que...\', continúa con \'le he consultado a los habitantes de la ciudad el año '
         f'{target_date.year}'
-        ' sobre cómo cambia su empleo, el costo de vida y los servicios en su barrio. A partir de esto sabemos que, en una ciudad de más de 470 mil habitantes, las familias valoran el impulso económico pero piden aliviar el gasto del hogar y asegurar que las mejoras lleguen a todos los barrios.\'"\n'
+        ' sobre...\', y cierra con \'A partir de esto sabemos que...\'"\n'
         "}"
     )
 
@@ -437,9 +437,14 @@ def simulate_news_future_projection(
     )["rrss_video_script"]
 
     raw_script = (data.get("rrss_video_script") or "").strip()
+    raw_low = raw_script.lower()
     has_placeholders = ("[" in raw_script) or ("]" in raw_script) or ("<" in raw_script)
+    has_jargon = any(j in raw_script for j in ("Q1", "Q2", "Q3", "Q4", "Q5", "quintil", "macrozona", "tramo"))
+    has_leaked = "ampliación portuaria" in raw_low and "ampliación portuaria" not in news_text.lower()
+    news_kw = [w.strip(".,;:¡!¿?\"'()") for w in news_text.lower().split() if len(w.strip(".,;:¡!¿?\"'()")) >= 5]
+    mentions_news = (not news_kw) or any(w in raw_low for w in news_kw)
     valid_prefix = raw_script.startswith("He construido un gemelo digital de Antofagasta")
-    if not raw_script or has_placeholders or not valid_prefix or len(raw_script) < 90:
+    if not raw_script or has_placeholders or has_jargon or has_leaked or not mentions_news or not valid_prefix or len(raw_script) < 90:
         da_obj = DiscourseAnalysis(**data.get("discourse_analysis", {}))
         mz_lbl = ", ".join(filters.get("macrozona") or [metrics.get("top_macrozona", "Antofagasta")])
         q_lbl = ", ".join(filters.get("quintil") or [metrics.get("top_quintil", "todos los quintiles")])
