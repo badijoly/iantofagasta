@@ -82,6 +82,37 @@ def _summarize_news_for_speech(news_text: str) -> str:
     return f"de que {first_sent}"
 
 
+def _humanize_audience(mz: str, age: str, q: str, sector: str) -> tuple[str, str, str]:
+    """Translate technical demographic codes into plain science-communication Spanish."""
+    q_map = {
+        "Q1": "las familias de menores ingresos",
+        "Q2": "las familias de ingresos medios-bajos",
+        "Q3": "la clase media",
+        "Q4": "los hogares de ingresos medios-altos",
+        "Q5": "los sectores de mayores ingresos",
+    }
+    age_map = {
+        "0-14": "niños y escolares",
+        "15-29": "jóvenes",
+        "30-44": "adultos jóvenes",
+        "45-64": "adultos",
+        "65+": "adultos mayores",
+    }
+    mz_map = {
+        "Norte / La Chimba": "el sector norte",
+        "Centro-Norte": "el sector centro-norte",
+        "Centro Histórico": "el centro de la ciudad",
+        "Centro-Sur": "el sector centro-sur",
+        "Sur / Coviefi-Coloso": "el sector sur",
+    }
+    q_plain = q_map.get(q.strip(), "las familias antofagastinas")
+    age_plain = age_map.get(age.strip(), "")
+    who_plain = f"{q_plain} ({age_plain})" if age_plain else q_plain
+    mz_plain = mz_map.get(mz.strip(), "sus barrios")
+    sec_plain = "el trabajo diario" if "Todos" in sector or "Servicios, Comercio" in sector else sector.lower()
+    return who_plain, mz_plain, sec_plain
+
+
 def _compose_rrss_script(
     news_text: str,
     target_year: int,
@@ -97,9 +128,9 @@ def _compose_rrss_script(
     """Redact a fluent <40s RRSS spoken script synthesized from the generated simulation data."""
     news_clause = _summarize_news_for_speech(news_text)
     pop_k = f"{round(proj_pop / 1000):,} mil".replace(",", ".")
-    tema = f"cómo cambia su costo de vida, el empleo en {sector} y los servicios en {mz}"
+    who_plain, mz_plain, sec_plain = _humanize_audience(mz, age, q, sector)
+    tema = f"cómo cambia su costo de vida, {sec_plain} y los servicios en {mz_plain}"
 
-    # Extract concrete finding from consensus/pains/opinion_synthesis
     pain_hint = ""
     if maps and isinstance(maps[0], dict) and maps[0].get("pains"):
         pain_hint = str(maps[0]["pains"][0]).rstrip(".").lower()
@@ -109,16 +140,16 @@ def _compose_rrss_script(
 
     if pain_hint and cons_hint:
         hallazgo = (
-            f"con {pop_k} habitantes proyectados, el grupo {q} ({age}) teme {pain_hint}, "
-            f"por lo que exige {cons_hint} para respaldar el cambio"
+            f"en una ciudad que ya supera los {pop_k} habitantes, {who_plain} temen {pain_hint}, "
+            f"y piden {cons_hint} para que el cambio se note en la vida diaria"
         )
     elif opinion_synthesis:
         clean_syn = opinion_synthesis.strip().rstrip(".")
         hallazgo = clean_syn[0].lower() + clean_syn[1:]
     else:
         hallazgo = (
-            f"con {pop_k} habitantes proyectados, la ciudadanía exige alivio al presupuesto familiar "
-            f"y equidad territorial real entre el norte, centro y sur de la ciudad"
+            f"en una ciudad que supera los {pop_k} habitantes, los vecinos piden aliviar el presupuesto familiar "
+            f"y que las mejoras lleguen por igual a todos los barrios"
         )
 
     return (
@@ -362,9 +393,9 @@ def simulate_news_future_projection(
         '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["...", "..."], "sees": ["...", "..."], "hears": ["...", "..."], "says_and_does": ["...", "..."], "pains": ["...", "..."], "gains": ["...", "..."]},\n'
         '    ... (3 públicos distintos relevantes para la noticia y filtros)\n'
         "  ],\n"
-        '  "rrss_video_script": "Redacta un guión informativo fluido y natural para video corto (< 40 seg, 65-85 palabras), SIN corchetes [] ni comillas literales de la noticia. Usa exactamente esta estructura de dos párrafos hablados (ejemplo de tono, adáptalo 100% a los datos simulados): \'He construido un gemelo digital de Antofagasta y a partir de la noticia sobre la ampliación portuaria y la nueva planta desaladora, le he consultado a los habitantes de la ciudad el año '
+        '  "rrss_video_script": "Redacta un guión informativo de divulgación para redes sociales (< 40 seg, 65-85 palabras), cercano y sin jerga técnica (NUNCA digas Q1, quintil, macrozona o tramos etarios; di las familias de menores ingresos, los jóvenes, el sector norte, etc.), SIN corchetes [] ni comillas literales. Usa exactamente esta estructura de dos párrafos hablados: \'He construido un gemelo digital de Antofagasta y a partir de la noticia sobre la ampliación portuaria y la nueva planta desaladora, le he consultado a los habitantes de la ciudad el año '
         f'{target_date.year}'
-        ' sobre cómo cambia su empleo, el costo de vida y los servicios en su barrio. A partir de esto sabemos que, con más de 470 mil habitantes proyectados, la ciudadanía valora el impulso económico pero exige aliviar el gasto del hogar y asegurar equidad territorial.\'"\n'
+        ' sobre cómo cambia su empleo, el costo de vida y los servicios en su barrio. A partir de esto sabemos que, en una ciudad de más de 470 mil habitantes, las familias valoran el impulso económico pero piden aliviar el gasto del hogar y asegurar que las mejoras lleguen a todos los barrios.\'"\n'
         "}"
     )
 
