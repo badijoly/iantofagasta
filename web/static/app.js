@@ -511,11 +511,22 @@ async function renderActiveModule() {
           </div>
         </div>
       </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:var(--muted);margin-bottom:6px;flex-wrap:wrap;gap:8px;">
+        <span>🧭 Orientación panorámica: <strong style="color:var(--text);">← Norte (La Portada) · Sur (Coloso) → | ↑ Cerros · ↓ Bahía San Jorge (Mar)</strong></span>
+        <span>Haz clic en cualquier manzana o servicio para ver sus datos</span>
+      </div>
       <div id="leaflet-map" style="height:490px;border-radius:14px;border:1px solid var(--border);overflow:hidden;background:#090d14;"></div>
     `;
     const mdata = await fetch("/api/map-layers").then((r) => r.json());
     if (LEAFLET_MAP) { LEAFLET_MAP.remove(); LEAFLET_MAP = null; }
-    LEAFLET_MAP = L.map("leaflet-map").setView([-23.65, -70.40], 12);
+    LEAFLET_MAP = L.map("leaflet-map", {
+      center: [-23.635, -70.395],
+      zoom: 12,
+      rotate: true,
+      bearing: -86,
+      touchRotate: true,
+      rotateControl: { closeOnZeroBearing: false },
+    });
     const osmDark = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 19,
