@@ -81,8 +81,11 @@ def _summarize_news_for_speech(news_text: str) -> str:
     clean = re.sub(r"^ingres[oó] a la oficina de partes[^,]*?(?:propuesta|proyecto|iniciativa)\s+(?:privada\s+)?(?:de\s+[^,]+?)?\s*(?:para|sobre|bajo)?\s*", "", clean, flags=re.IGNORECASE)
     first_sent = clean.split(".")[0].strip()
     words = first_sent.split()
-    if len(words) > 13:
-        first_sent = " ".join(words[:13])
+    if len(words) > 10:
+        words = words[:10]
+        while words and words[-1].lower() in ("de", "del", "en", "y", "o", "para", "por", "el", "la", "los", "las", "a", "con"):
+            words.pop()
+        first_sent = " ".join(words)
     if first_sent:
         first_sent = first_sent[0].lower() + first_sent[1:]
     return f"sobre {first_sent}"
@@ -180,16 +183,22 @@ def _compose_rrss_script(
 
     if opinion_synthesis and len(opinion_synthesis.strip()) > 40:
         clean_syn = opinion_synthesis.strip().rstrip(".")
-        if len(clean_syn) > 200:
-            clean_syn = clean_syn[:197].rsplit(" ", 1)[0] + "..."
+        if len(clean_syn) > 320:
+            clean_syn = clean_syn[:317].rsplit(" ", 1)[0] + "..."
+        extra_layer = ""
+        if consensus_and_cleavages:
+            c0 = str(consensus_and_cleavages[0]).replace("Consenso:", "").strip().rstrip(".")
+            if c0 and "[" not in c0:
+                extra_layer = f" Además, al cruzar los datos de empleo ({inf_pct}% sin red formal) y costo de vida en {mz_plain} (arriendos cercanos a ${arr_k} mil y traslados a {vel} km/h), {who_plain} expresarían preocupación si {c0[0].lower()}{c0[1:]} no se traduce en mejoras concretas en su sector."
         hallazgo = (
-            f"en una ciudad que superará los {pop_k} habitantes, las personas tienden a percibir que {clean_syn[0].lower()}{clean_syn[1:]}"
+            f"en una ciudad que superará los {pop_k} habitantes, las personas tienden a percibir que {clean_syn[0].lower()}{clean_syn[1:]}.{extra_layer}"
         )
     else:
         hallazgo = (
-            f"en una ciudad que superaría los {pop_k} habitantes, los vecinos perciben que el cambio no llegaría igual a todos: "
-            f"con un {inf_pct}% sin red formal y arriendos cercanos a ${arr_k} mil en {mz_plain} "
-            f"(con traslados a {vel} km/h), {who_plain} sienten preocupación por su presupuesto y apreciarían medidas focalizadas para reducir brechas"
+            f"en una ciudad sobre los {pop_k} habitantes, los vecinos perciben efectos desiguales: "
+            f"quienes tienen empleo estable valoran el dinamismo, mientras en {mz_plain} —con {inf_pct}% sin red formal, "
+            f"arriendos cercanos a ${arr_k} mil y traslados a {vel} km/h— {who_plain} sienten presión en su presupuesto. "
+            f"En síntesis, apreciarían reglas transparentes y retorno visible en su barrio"
         )
 
     return (
@@ -453,9 +462,9 @@ def simulate_news_future_projection(
         '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["frase completa...", "frase completa..."], "sees": ["frase completa...", "frase completa..."], "hears": ["frase completa...", "frase completa..."], "says_and_does": ["frase completa...", "frase completa..."], "pains": ["frase completa...", "frase completa..."], "gains": ["frase completa...", "frase completa..."]},\n'
         '    ... (3 públicos claramente distintos relevantes para la noticia y filtros)\n'
         "  ],\n"
-        '  "rrss_video_script": "Redacta un guión fluido de divulgación para video corto (< 40 seg, 65-90 palabras) basado EXCLUSIVAMENTE en la NOTICIA ingresada y en los hallazgos generados. Usa tono NO categórico centrado en percepciones (las personas perciben, sienten, aprecian, valorarían), SIN frases burocráticas (no digas Oficina de Partes, con fecha...), SIN jerga técnica (no digas Q1-Q5, quintil, macrozona ni senior), SIN corchetes [] ni comillas. Comienza exactamente con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (resume el tema en 6-10 palabras naturales), le he consultado a los habitantes de la ciudad el año '
+        '  "rrss_video_script": "Redacta un guión fluido y profundo de divulgación para video corto (hasta 60 segundos, entre 115 y 145 palabras) basado EXCLUSIVAMENTE en la NOTICIA ingresada y en los hallazgos generados. Aprovecha el minuto para explicar los matices y tensiones entre distintos públicos (quiénes perciben oportunidades y quiénes sienten preocupación por costos, empleo o territorio) usando los datos simulados. Usa tono NO categórico centrado en percepciones (las personas perciben, sienten, aprecian, valorarían), SIN frases burocráticas (no digas Oficina de Partes, con fecha...), SIN jerga técnica (no digas Q1-Q5, quintil, macrozona ni senior), SIN corchetes [] ni comillas. Comienza exactamente con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (resume el tema en 6-10 palabras naturales), le he consultado a los habitantes de la ciudad el año '
         f'{target_date.year}'
-        ' sobre (indica el tema central); continúa con: A partir de esto observamos que las personas perciben (explica el hallazgo principal y tensión central en lenguaje simple); y cierra SIEMPRE con un Call to Action en pregunta invitando a opinar en comentarios."\n'
+        ' sobre (indica el tema central); continúa con: A partir de esto observamos que las personas perciben (desarrolla el análisis profundo con contraste de públicos y condiciones de bienestar); y cierra SIEMPRE con un Call to Action en pregunta invitando a opinar en comentarios."\n'
         "}"
     )
 

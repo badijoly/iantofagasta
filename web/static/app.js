@@ -569,7 +569,7 @@ async function renderActiveModule() {
         <div class="kpi-box" style="margin-top:16px;border-left:4px solid var(--gold);background:rgba(255,224,102,0.06);">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
             <div>
-              <strong style="color:var(--gold);font-size:0.95rem;">🎬 Guión Base para Video Corto RRSS (&lt; 40 seg)</strong>
+              <strong style="color:var(--gold);font-size:0.95rem;">🎬 Guión Base para Video Corto RRSS (&lt; 60 seg)</strong>
               <span class="muted" style="font-size:0.75rem;margin-left:8px;">(~${Math.max(15, Math.round((res.rrss_video_script || "").split(/\s+/).length / 2.4))} seg de locución)</span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
