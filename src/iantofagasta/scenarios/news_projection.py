@@ -298,9 +298,9 @@ def simulate_news_future_projection(
         '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["...", "..."], "sees": ["...", "..."], "hears": ["...", "..."], "says_and_does": ["...", "..."], "pains": ["...", "..."], "gains": ["...", "..."]},\n'
         '    ... (3 públicos distintos relevantes para la noticia y filtros)\n'
         "  ],\n"
-        '  "rrss_video_script": "Guión de menos de 40 segundos (máximo 85 palabras) que SIEMPRE empiece exactamente así: \'He construido un gemelo digital de Antofagasta y a partir de la noticia [resumen breve], le he consultado a los habitantes de la ciudad el año '
+        '  "rrss_video_script": "Redacta un guión hablado de máximo 85 palabras (menos de 40 segundos), SIN usar corchetes [] ni plantillas sin rellenar. Debe comenzar exactamente con: He construido un gemelo digital de Antofagasta y a partir de la noticia <resume la noticia en 10 palabras>, le he consultado a los habitantes de la ciudad el año '
         f'{target_date.year}'
-        ' sobre [tema]. A partir de esto sabemos que [síntesis directa de los principales hallazgos].\'"\n'
+        ' sobre <tema central en 8 palabras>. A partir de esto sabemos que <síntesis concreta con cifras y hallazgos reales del análisis>."\n'
         "}"
     )
 
@@ -331,6 +331,36 @@ def simulate_news_future_projection(
         )
         used_label = "offline-statistical-grounded"
 
+    fallback_script = _deterministic_news_projection(
+        news_text=news_text,
+        target_date=target_date,
+        years_ahead=years_ahead,
+        proj_pop=proj_pop,
+        proj_tmax=proj_tmax,
+        metrics=metrics,
+        filters=filters,
+    )["rrss_video_script"]
+
+    raw_script = (data.get("rrss_video_script") or "").strip()
+    has_placeholders = ("[" in raw_script) or ("]" in raw_script)
+    valid_prefix = raw_script.startswith("He construido un gemelo digital de Antofagasta")
+    if not raw_script or has_placeholders or not valid_prefix or len(raw_script) < 90:
+        da_obj = DiscourseAnalysis(**data.get("discourse_analysis", {}))
+        mz_lbl = ", ".join(filters.get("macrozona") or [metrics.get("top_macrozona", "Antofagasta")])
+        synth = (da_obj.opinion_synthesis or "").strip()
+        if synth and "[" not in synth and "]" not in synth:
+            short_synth = synth if len(synth) <= 210 else synth[:207].rsplit(" ", 1)[0] + "..."
+            pop_str = f"{proj_pop:,}".replace(",", ".")
+            final_script = (
+                f"He construido un gemelo digital de Antofagasta y a partir de la noticia '{_extract_news_snippet(news_text, 90)}', "
+                f"le he consultado a los habitantes de la ciudad el año {target_date.year} sobre su impacto territorial y cotidiano en {mz_lbl}. "
+                f"A partir de esto sabemos que, con {pop_str} habitantes proyectados, {short_synth[0].lower()}{short_synth[1:]}"
+            )
+        else:
+            final_script = fallback_script
+    else:
+        final_script = raw_script
+
     return NewsFutureProjection(
         target_date=target_date.isoformat(),
         years_ahead=years_ahead,
@@ -345,13 +375,5 @@ def simulate_news_future_projection(
         focus_group=[NewsFocusTurn(**t) for t in data.get("focus_group", [])],
         discourse_analysis=DiscourseAnalysis(**data.get("discourse_analysis", {})),
         osterwalder_empathy_maps=[OsterwalderMap(**m) for m in data.get("osterwalder_empathy_maps", [])],
-        rrss_video_script=data.get("rrss_video_script") or _deterministic_news_projection(
-            news_text=news_text,
-            target_date=target_date,
-            years_ahead=years_ahead,
-            proj_pop=proj_pop,
-            proj_tmax=proj_tmax,
-            metrics=metrics,
-            filters=filters,
-        )["rrss_video_script"],
+        rrss_video_script=final_script,
     )
