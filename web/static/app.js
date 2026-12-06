@@ -17,6 +17,7 @@ let FG_ACTORS = [
 
 const MODULES = [
   { id: "consultor", label: "💬 Consultor General", desc: "Preguntas abiertas, segmentación en 10 criterios, condiciones opcionales y futurología hasta 2050." },
+  { id: "noticia_futuro", label: "📰 Noticia & Proyección", desc: "Ingresa fecha futura, noticia actual y filtros poblacionales para proyectar ciudad, discurso, focus group y mapas Osterwalder." },
   { id: "simulador_global", label: "⚡ Simulador Global & A/B", desc: "14 parámetros acoplados (economía, agua, vivienda, educación, seguridad) + comparador A vs. B." },
   { id: "feedforward", label: "🔭 FeedForward Estratégico", desc: "Cruce prospectivo con ERI, EMRA, ERD, ECLP 2050 y Corredor Bioceánico de Capricornio." },
   { id: "ciudad_viva", label: "🏙️ Ciudad Viva & Democracia", desc: "Simulación animada sobre 3.171 manzanas reales de Antofagasta y termómetro democrático." },
@@ -164,7 +165,7 @@ function renderOverview() {
 
 const PILLARS = [
   { id: "observatorio", kicker: "Pilar 1 · Presente", title: "Observatorio Ciudadano", mods: ["ciudad_viva", "territorio", "educacion", "vivienda_seia"] },
-  { id: "futuro", kicker: "Pilar 2 · Prospectiva", title: "Laboratorio de Futuro", mods: ["simulador_global", "feedforward", "adaptacion", "clima"] },
+  { id: "futuro", kicker: "Pilar 2 · Prospectiva", title: "Laboratorio de Futuro", mods: ["noticia_futuro", "simulador_global", "feedforward", "adaptacion", "clima"] },
   { id: "ciudadania", kicker: "Pilar 3 · IA & Voto", title: "Inteligencia Ciudadana", mods: ["consultor", "empatia", "electoral"] },
   { id: "datos", kicker: "Pilar 4 · Evidencia", title: "Datos & Calibración", mods: ["perfil"] },
 ];
@@ -235,7 +236,7 @@ function selectModule(modId) {
   renderActiveModule();
 }
 
-function buildFilterHtml(prefix) {
+function buildFilterHtml(prefix, openByDefault = false) {
   const fo = OVERVIEW.filter_options;
   const fields = [
     ["macrozona", "Macrozona"], ["age_group", "Tramo Etario"], ["sex", "Género"],
@@ -244,8 +245,8 @@ function buildFilterHtml(prefix) {
     ["economic_sector", "Sector Económico"], ["migration_origin", "Migración"],
   ];
   return `
-    <details style="margin-bottom:14px;background:#1e222d;border:1px solid var(--border);border-radius:12px;padding:10px 14px;">
-      <summary style="cursor:pointer;font-size:0.84rem;font-weight:600;color:var(--mint);">🎛️ Filtros Demográficos del Subgrupo (opcional)</summary>
+    <details ${openByDefault ? "open" : ""} style="margin-bottom:14px;background:#1e222d;border:1px solid var(--border);border-radius:12px;padding:10px 14px;">
+      <summary style="cursor:pointer;font-size:0.84rem;font-weight:600;color:var(--mint);">🎛️ C) Listas Desplegables de Población (Segmento a consultar)</summary>
       <div class="form-grid" style="margin-top:12px;">
         ${fields.map(([k, lbl]) => `
           <div class="field">
@@ -405,6 +406,112 @@ async function renderActiveModule() {
       </div>
     `;
     startLivingCityCanvas();
+  } else if (ACTIVE_MOD === "noticia_futuro") {
+    panel.innerHTML = `
+      <div class="form-grid">
+        <div class="field"><label>📅 A) Fecha del Hito Futuro</label><input type="date" id="nf_date" value="2034-08-15" min="2026-12-06" max="2050-12-31"/></div>
+        <div class="field"><label>🤖 Motor IA</label><select id="nf_backend"><option value="auto">auto (Ollama / Gemini)</option><option value="ollama">ollama (local)</option><option value="gemini">gemini</option><option value="offline">offline</option></select></div>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label>📰 B) Noticia o Información de Hoy (para proyectar evolución de la ciudad)</label>
+        <textarea id="nf_news" rows="5" placeholder="Pega aquí una noticia larga o describe el hecho actual (ej: Se aprueba nuevo proyecto portuario y planta desaladora en la zona norte de Antofagasta junto a cambios en la tarifa eléctrica...)" style="width:100%;background:var(--surface-2);color:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-family:inherit;resize:vertical;"></textarea>
+      </div>
+      ${buildFilterHtml("nf", true)}
+      <button class="btn-primary" id="nf_run">Simular Evolución al Horizonte Futuro</button>
+      <div id="nf_out" style="margin-top:20px;"></div>
+    `;
+    document.getElementById("nf_run").onclick = async () => {
+      const newsTxt = document.getElementById("nf_news").value.trim();
+      if (!newsTxt) {
+        document.getElementById("nf_out").innerHTML = `<p style="color:var(--coral);">Ingresa una noticia o relato en el campo B antes de simular.</p>`;
+        return;
+      }
+      document.getElementById("nf_out").innerHTML = `<p class="muted">Proyectando condiciones estructurales, grupo focal, análisis de discurso y mapas de Osterwalder...</p>`;
+      const res = await fetch("/api/news-projection", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_date: document.getElementById("nf_date").value,
+          news_text: newsTxt,
+          filters: readFilters("nf"),
+          backend: document.getElementById("nf_backend").value,
+        }),
+      }).then((r) => r.json());
+
+      const da = res.discourse_analysis || {};
+      const si = res.structural_impacts || {};
+      document.getElementById("nf_out").innerHTML = `
+        <div class="bench-grid">
+          <div class="kpi-box"><div class="kpi-label">Horizonte Simulado</div><div class="kpi-val" style="color:var(--gold);">${res.target_date}</div><div class="kpi-sub">+${res.years_ahead} años desde hoy</div></div>
+          <div class="kpi-box"><div class="kpi-label">Población Ciudad Proy.</div><div class="kpi-val" style="color:var(--mint);">${Number(res.projected_city_pop).toLocaleString("es-CL")}</div><div class="kpi-sub">Tmax estival: ${res.projected_tmax_c} °C</div></div>
+          <div class="kpi-box"><div class="kpi-label">Subgrupo Seleccionado</div><div class="kpi-val" style="color:var(--sky);">${Number(res.subgroup_pop).toLocaleString("es-CL")}</div><div class="kpi-sub">${res.subgroup_share_pct}% de la comuna</div></div>
+          <div class="kpi-box"><div class="kpi-label">Motor IA</div><div class="kpi-val" style="font-size:1rem;">${res.backend_used}</div><div class="kpi-sub">Contexto temporal acoplado</div></div>
+        </div>
+
+        <div class="pulse-narrative">
+          <strong>🏙️ Evolución Proyectada de Antofagasta al ${res.target_date}:</strong><br/>${res.city_evolution_summary}
+        </div>
+
+        <div class="bench-grid">
+          <div class="kpi-box"><div class="kpi-label">Urbano / Territorial</div><div style="font-size:0.8rem;margin-top:4px;">${si.urbano_territorial || ""}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Económico / Laboral</div><div style="font-size:0.8rem;margin-top:4px;">${si.economico_laboral || ""}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Sociodemográfico</div><div style="font-size:0.8rem;margin-top:4px;">${si.sociodemografico || ""}</div></div>
+          <div class="kpi-box"><div class="kpi-label">Institucional / Cívico</div><div style="font-size:0.8rem;margin-top:4px;">${si.institucional_civico || ""}</div></div>
+        </div>
+
+        <div class="focus-split" style="margin-bottom:20px;">
+          <div>
+            <div class="field" style="margin-bottom:8px;"><label>🗣️ Grupo Focal Simulado en ${res.target_date}</label></div>
+            <div class="chat-box" style="max-height:520px;margin-bottom:0;">
+              ${(res.focus_group || []).map((t) => `
+                <div class="chat-msg bot" style="margin-bottom:8px;">
+                  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-size:0.76rem;">
+                    <span><strong style="color:var(--gold);">Ronda ${t.round} · ${t.speaker}</strong> <span class="muted">(${t.segment})</span></span>
+                    <span style="color:var(--mint);">${t.stance}</span>
+                  </div>
+                  <div style="font-size:0.85rem;line-height:1.45;">${t.intervention}</div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="kpi-box">
+              <strong>🧠 Análisis de Discurso & Síntesis de Opiniones</strong>
+              <p style="font-size:0.8rem;color:var(--orchid);margin:6px 0;"><strong>Tono emocional:</strong> ${da.emotional_tone || ""}</p>
+              <p style="font-size:0.82rem;margin-bottom:8px;">${da.opinion_synthesis || ""}</p>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">${(da.key_concepts || []).map((k) => `<span class="badge-pill" style="color:var(--sky);">${k}</span>`).join("")}</div>
+            </div>
+            <div class="kpi-box">
+              <strong>📐 Marcos Discursivos Dominantes</strong>
+              <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(da.dominant_frames || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+            </div>
+            <div class="kpi-box">
+              <strong>⚖️ Consensos y Clivajes</strong>
+              <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(da.consensus_and_cleavages || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:10px;"><label>🧩 Mapas de Empatía estilo Alexander Osterwalder (Públicos Opinantes)</label></div>
+        ${(res.osterwalder_empathy_maps || []).map((om) => `
+          <div class="osterwalder-card">
+            <div class="osterwalder-head">
+              <strong style="font-size:0.96rem;color:#fff;">${om.persona_label}</strong>
+              <span class="badge-pill" style="color:var(--gold);">${om.segment_tag}</span>
+            </div>
+            <div class="osterwalder-grid">
+              <div class="ost-box"><h5 style="color:var(--sky);">👁️ ¿Qué Ve?</h5><ul>${(om.sees || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+              <div class="ost-box"><h5 style="color:var(--orchid);">💭 ¿Qué Piensa y Siente?</h5><ul>${(om.thinks_and_feels || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+              <div class="ost-box"><h5 style="color:var(--gold);">👂 ¿Qué Escucha?</h5><ul>${(om.hears || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+              <div class="ost-box"><h5 style="color:#cbd5e1;">🗣️ ¿Qué Dice y Hace?</h5><ul>${(om.says_and_does || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+              <div class="ost-box ost-pains"><h5 style="color:var(--coral);">😣 Esfuerzos / Dolores (Pains)</h5><ul>${(om.pains || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+              <div class="ost-box ost-gains"><h5 style="color:var(--mint);">🎯 Resultados / Ganancias (Gains)</h5><ul>${(om.gains || []).map((x) => `<li>${x}</li>`).join("")}</ul></div>
+            </div>
+          </div>
+        `).join("")}
+      `;
+    };
   } else if (ACTIVE_MOD === "simulador_global") {
     panel.innerHTML = `
       <div class="pulse-narrative">

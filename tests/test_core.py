@@ -253,3 +253,20 @@ def test_fastapi_web_endpoints() -> None:
     cpl = r_cpl.json()
     assert cpl["deltas"]["paes_promedio_proj"] > 0
     assert "mood_weights" in cpl["scenario_b"]
+
+    r_nf = client.post(
+        "/api/news-projection",
+        json={
+            "target_date": "2034-08-15",
+            "news_text": "Se aprueba nueva planta desaladora y electrocorredor en sector norte de Antofagasta.",
+            "filters": {"macrozona": ["Norte / La Chimba"], "quintil": ["Q1"]},
+            "backend": "offline",
+        },
+    )
+    assert r_nf.status_code == 200
+    nf = r_nf.json()
+    assert nf["target_date"] == "2034-08-15"
+    assert nf["projected_city_pop"] > 450_000
+    assert len(nf["focus_group"]) >= 4
+    assert len(nf["osterwalder_empathy_maps"]) == 3
+    assert nf["discourse_analysis"]["opinion_synthesis"]

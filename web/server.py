@@ -34,6 +34,7 @@ from iantofagasta.scenarios.electoral_and_policy import simulate_policy_and_elec
 from iantofagasta.scenarios.feedforward import STRATEGIC_FRAMEWORKS, run_feedforward_analysis
 from iantofagasta.scenarios.futures_chat import run_futures_chat
 from iantofagasta.scenarios.heat_2026_2027 import run_heat_simulation
+from iantofagasta.scenarios.news_projection import simulate_news_future_projection
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 ASSETS_DIR = ROOT_DIR / "assets"
@@ -99,6 +100,13 @@ class FocusGroupRequest(BaseModel):
 class CoupledCompareRequest(BaseModel):
     scenario_a: CoupledScenarioParams
     scenario_b: CoupledScenarioParams | None = None
+
+
+class NewsProjectionRequest(BaseModel):
+    target_date: str = "2035-06-01"
+    news_text: str
+    filters: dict[str, list[str]] = Field(default_factory=dict)
+    backend: Literal["auto", "ollama", "gemini", "offline"] = "auto"
 
 
 @app.get("/")
@@ -377,3 +385,18 @@ def post_coupled_scenario(req: CoupledCompareRequest) -> dict:
     if req.scenario_b is not None:
         return compare_coupled_scenarios(req.scenario_a, req.scenario_b)
     return {"scenario_a": run_coupled_scenario(req.scenario_a)}
+
+
+@app.post("/api/news-projection")
+def post_news_projection(req: NewsProjectionRequest) -> dict:
+    try:
+        dt = date.fromisoformat(req.target_date)
+    except ValueError:
+        dt = date(2035, 6, 1)
+    res = simulate_news_future_projection(
+        target_date=dt,
+        news_text=req.news_text,
+        filters=req.filters,
+        backend=req.backend,
+    )
+    return res.model_dump()
