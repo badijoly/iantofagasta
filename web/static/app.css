@@ -527,6 +527,9 @@ table.data-tbl th { color: var(--muted); font-weight: 600; font-size: 0.75rem; }
   gap: 12px;
   margin-bottom: 16px;
 }
+.dark-osm-tiles {
+  filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
 
 @media (max-width: 980px) {
   .frames-3x3, .kpi-grid-6, .landmark-deck, .form-grid, .pillar-navbar, .timeline-grid, .bench-grid { grid-template-columns: 1fr 1fr; }

@@ -516,7 +516,16 @@ async function renderActiveModule() {
     const mdata = await fetch("/api/map-layers").then((r) => r.json());
     if (LEAFLET_MAP) { LEAFLET_MAP.remove(); LEAFLET_MAP = null; }
     LEAFLET_MAP = L.map("leaflet-map").setView([-23.65, -70.40], 12);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { attribution: "&copy; OpenStreetMap &copy; CARTO", maxZoom: 18 }).addTo(LEAFLET_MAP);
+    const osmDark = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+      className: "dark-osm-tiles",
+    }).addTo(LEAFLET_MAP);
+    const esriSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Tiles &copy; Esri",
+      maxZoom: 18,
+    });
+    L.control.layers({ "Mapa Oscuro (OSM)": osmDark, "Satélite (Esri)": esriSat }, null, { position: "topright" }).addTo(LEAFLET_MAP);
     const blockLayer = L.layerGroup().addTo(LEAFLET_MAP);
     const poiLayer = L.layerGroup().addTo(LEAFLET_MAP);
 
