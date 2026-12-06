@@ -113,10 +113,10 @@ function renderOverview() {
     ? "🟢 Ollama qwen2.5-3b"
     : (backends.gemini ? "🟢 Gemini API" : "⚪ Motor Estadístico");
 
-  document.getElementById("f1-stat").textContent = `${pulse.pop_today.toLocaleString("es-CL")} hab. hoy`;
-  document.getElementById("f4-stat").textContent = `Dem. ${demScore}/100 · Feliz ${pulse.happiness_10}/10`;
-  document.getElementById("f6-stat").textContent = `Aire ${heat.base_tmax_c}°C · Mar ${heat.bahia_sst_c}°C`;
-  document.getElementById("f7-stat").textContent = `Pobreza ${pulse.multidimensional_poverty_pct}% · Brecha ${heat.adaptation_gap_pct}%`;
+  const f1 = document.getElementById("f1-stat");
+  if (f1) f1.textContent = `Dem. ${demScore}/100 · ${pulse.pop_today.toLocaleString("es-CL")} hab.`;
+  const f6 = document.getElementById("f6-stat");
+  if (f6) f6.textContent = `Aire ${heat.base_tmax_c}°C · Mar ${heat.bahia_sst_c}°C`;
 
   document.getElementById("pulse-date-label").textContent = `Lectura predictiva del ${pulse.date_str} · Censo 2024 + Estadísticas Vitales + CASEN + Open-Meteo`;
   document.getElementById("pulse-narrative").innerHTML = pulse.narrative.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
@@ -162,14 +162,67 @@ function renderOverview() {
   });
 }
 
+const PILLARS = [
+  { id: "observatorio", kicker: "Pilar 1 · Presente", title: "Observatorio Ciudadano", mods: ["ciudad_viva", "territorio", "educacion", "vivienda_seia"] },
+  { id: "futuro", kicker: "Pilar 2 · Prospectiva", title: "Laboratorio de Futuro", mods: ["simulador_global", "feedforward", "adaptacion", "clima"] },
+  { id: "ciudadania", kicker: "Pilar 3 · IA & Voto", title: "Inteligencia Ciudadana", mods: ["consultor", "empatia", "electoral"] },
+  { id: "datos", kicker: "Pilar 4 · Evidencia", title: "Datos & Calibración", mods: ["perfil"] },
+];
+let ACTIVE_PILLAR = "ciudadania";
+
+function renderContextRibbon() {
+  const rib = document.getElementById("context-ribbon");
+  if (!rib) return;
+  const simLabel = ACTIVE_COUPLED_STATE
+    ? `⚡ Escenario B (${ACTIVE_COUPLED_STATE.target_year}) acoplado · Felicidad ${ACTIVE_COUPLED_STATE.kpis.happiness_10}/10`
+    : "● Hoy Real (2026) · Censo 2024 + Open-Meteo";
+  const chatSnippet = LAST_CONSULTOR_SCENARIO
+    ? `💬 Último escenario: "${LAST_CONSULTOR_SCENARIO.slice(0, 52)}${LAST_CONSULTOR_SCENARIO.length > 52 ? "…" : ""}"`
+    : "";
+  rib.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <strong style="color:${ACTIVE_COUPLED_STATE ? "var(--gold)" : "var(--mint)"};">${simLabel}</strong>
+      ${chatSnippet ? `<span class="muted">${chatSnippet}</span>` : ""}
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      ${LAST_CONSULTOR_SCENARIO ? `<button class="nav-btn" id="rib_to_emp" style="padding:5px 11px;font-size:0.74rem;">🧠 Llevar a Empatía / Focus</button>` : ""}
+      ${ACTIVE_COUPLED_STATE ? `<button class="nav-btn" id="rib_reset" style="padding:5px 11px;font-size:0.74rem;">↺ Restablecer a Hoy</button>` : ""}
+    </div>
+  `;
+  const toEmp = document.getElementById("rib_to_emp");
+  if (toEmp) toEmp.onclick = () => selectModule("empatia");
+  const rst = document.getElementById("rib_reset");
+  if (rst) rst.onclick = () => { ACTIVE_COUPLED_STATE = null; renderContextRibbon(); renderActiveModule(); };
+}
+
 function renderNavbar() {
+  const pNav = document.getElementById("pillar-navbar");
+  const curPillar = PILLARS.find((p) => p.mods.includes(ACTIVE_MOD)) || PILLARS[0];
+  ACTIVE_PILLAR = curPillar.id;
+  if (pNav) {
+    pNav.innerHTML = PILLARS.map((p) => `
+      <button class="pillar-btn ${p.id === ACTIVE_PILLAR ? "active" : ""}" data-pil="${p.id}">
+        <div class="p-kicker">${p.kicker}</div>
+        <div class="p-title">${p.title}</div>
+      </button>
+    `).join("");
+    pNav.querySelectorAll(".pillar-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const pil = PILLARS.find((p) => p.id === b.dataset.pil);
+        if (pil) selectModule(pil.mods[0]);
+      });
+    });
+  }
+
   const nav = document.getElementById("module-navbar");
-  nav.innerHTML = MODULES.map((m) => `
+  const subMods = MODULES.filter((m) => curPillar.mods.includes(m.id));
+  nav.innerHTML = subMods.map((m) => `
     <button class="nav-btn ${m.id === ACTIVE_MOD ? "active" : ""}" data-mod="${m.id}">${m.label}</button>
   `).join("");
   nav.querySelectorAll(".nav-btn").forEach((b) => {
     b.addEventListener("click", () => selectModule(b.dataset.mod));
   });
+  renderContextRibbon();
 }
 
 function selectModule(modId) {
@@ -503,7 +556,18 @@ async function renderActiveModule() {
     document.querySelectorAll(".poi-chk").forEach((c) => c.onchange = drawPois);
   } else if (ACTIVE_MOD === "educacion") {
     const edu = await fetch("/api/education").then((r) => r.json());
+    const avgLect = (edu.by_macrozona.reduce((s, r) => s + Number(r.simce_lectura_prom || 0), 0) / Math.max(edu.by_macrozona.length, 1)).toFixed(1);
+    const avgMat = (edu.by_macrozona.reduce((s, r) => s + Number(r.simce_matematica_prom || 0), 0) / Math.max(edu.by_macrozona.length, 1)).toFixed(1);
+    const slep = edu.by_dependencia.find((d) => d.dependencia.includes("SLEP")) || {};
+    const pag = edu.by_dependencia.find((d) => d.dependencia.includes("Pagado")) || {};
+    const gapPaes = Math.round(Number(pag.paes_promedio || 745) - Number(slep.paes_promedio || 542));
     panel.innerHTML = `
+      <div class="bench-grid">
+        <div class="kpi-box"><div class="kpi-label">SIMCE Lectura Comunal</div><div class="kpi-val" style="color:var(--sky);">${avgLect}</div><div class="kpi-sub">Ref. Nacional 2024: 278 pts</div></div>
+        <div class="kpi-box"><div class="kpi-label">SIMCE Matemática Comunal</div><div class="kpi-val" style="color:var(--gold);">${avgMat}</div><div class="kpi-sub">Ref. Nacional 2024: 264 pts</div></div>
+        <div class="kpi-box"><div class="kpi-label">PAES SLEP / Municipal</div><div class="kpi-val" style="color:var(--mint);">${slep.paes_promedio || "—"}</div><div class="kpi-sub">Continuidad Sup: ${slep.continuidad_sup_pct || "—"}%</div></div>
+        <div class="kpi-box"><div class="kpi-label">Brecha PAES Pagado vs SLEP</div><div class="kpi-val" style="color:var(--coral);">+${gapPaes} pts</div><div class="kpi-sub">Desafío equidad educativa</div></div>
+      </div>
       <div class="form-grid" style="margin-bottom:16px;">
         <div id="edu_simce_chart" style="height:300px;"></div>
         <div id="edu_dep_chart" style="height:300px;"></div>
@@ -534,16 +598,27 @@ async function renderActiveModule() {
         <thead><tr><th>Macrozona</th><th>Hogares</th><th>Viv. Irrecuperables</th><th>Allegados</th><th>Camión Aljibe</th><th>Campamentos</th><th>Arriendo Prom.</th></tr></thead>
         <tbody>${cs.housing.map((r) => `<tr><td>${r.macrozona}</td><td>${r.hogares_censo24.toLocaleString("es-CL")}</td><td>${r.viv_irrecuperables.toLocaleString("es-CL")}</td><td>${r.hog_allegados.toLocaleString("es-CL")}</td><td>${r.viv_camion_aljibe}</td><td>${r.campamentos_est} (~${r.familias_camp.toLocaleString("es-CL")} fam.)</td><td>$${r.arriendo_prom_clp.toLocaleString("es-CL")}</td></tr>`).join("")}</tbody>
       </table>
-      <div class="field" style="margin-bottom:8px;"><label>🏗️ Cartera Estratégica SEIA / BIP & Presupuesto SINIM ($156.933M CLP)</label></div>
-      <table class="data-tbl" style="margin-bottom:18px;">
-        <thead><tr><th>Proyecto</th><th>Sector</th><th>Macrozona</th><th>Inversión (MUSD)</th><th>Estado</th><th>Horizonte</th></tr></thead>
-        <tbody>${cs.seia_projects.map((p) => `<tr><td>${p.proyecto}</td><td>${p.sector}</td><td>${p.macrozona}</td><td>$${p.inversion_musd}M</td><td>${p.estado}</td><td>${p.horizonte}</td></tr>`).join("")}</tbody>
-      </table>
-      <div class="field" style="margin-bottom:8px;"><label>🚌 Corredores de Movilidad & Validación Histórica Censo 2017→2024</label></div>
+      <div class="field" style="margin-bottom:8px;"><label>🏗️ Timeline Cartera Estratégica SEIA / BIP (2026–2033) & Presupuesto SINIM ($156.933M CLP)</label></div>
+      <div class="timeline-grid">
+        ${cs.seia_projects.map((p) => `
+          <div class="timeline-card">
+            <div style="font-size:0.72rem;color:var(--sky);font-weight:600;">${p.horizonte} · $${p.inversion_musd}M USD</div>
+            <div style="font-weight:600;margin:4px 0;color:#fff;">${p.proyecto}</div>
+            <div class="muted">${p.sector} · ${p.macrozona}</div>
+            <div style="margin-top:6px;"><span class="badge-pill" style="color:var(--mint);">${p.estado}</span></div>
+          </div>
+        `).join("")}
+      </div>
+      <div class="field" style="margin-bottom:8px;"><label>🚌 Semáforo de Corredores de Movilidad & Validación Histórica Censo 2017→2024</label></div>
       <div class="form-grid">
         <table class="data-tbl">
           <thead><tr><th>Corredor</th><th>Flujo/día</th><th>Vel. Punta</th><th>Carga TP</th></tr></thead>
-          <tbody>${cs.mobility.map((m) => `<tr><td>${m.corredor}</td><td>${m.flujo_estimado_dia.toLocaleString("es-CL")}</td><td>${m.vel_punta_kmh} km/h</td><td>${m.carga_tp_pct}%</td></tr>`).join("")}</tbody>
+          <tbody>${cs.mobility.map((m) => {
+            const v = Number(m.vel_punta_kmh);
+            const col = v < 18 ? "#fb7185" : (v < 24 ? "#ffe066" : "#2ef2b8");
+            const lbl = v < 18 ? "Congestión" : (v < 24 ? "Moderado" : "Fluido");
+            return `<tr><td>${m.corredor}</td><td>${m.flujo_estimado_dia.toLocaleString("es-CL")}</td><td><span class="traffic-pill" style="background:${col};color:#111827;">${v} km/h · ${lbl}</span></td><td>${m.carga_tp_pct}%</td></tr>`;
+          }).join("")}</tbody>
         </table>
         <table class="data-tbl">
           <thead><tr><th>Macrozona (Backtest)</th><th>Censo 2017</th><th>Censo 2024</th><th>Crecimiento</th></tr></thead>
@@ -784,38 +859,39 @@ async function renderActiveModule() {
             <strong>Sistematización Ejecutiva</strong> · Motor: <code>${res.backend_used}</code>
             <br/><br/>${sys.executive_summary || ""}
           </div>
-
-          <div class="form-grid" style="margin-bottom:16px;">
-            <div class="kpi-box">
-              <strong>🤝 Consensos Transversales</strong>
-              <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(sys.consensus_points || []).map((x) => `<li>${x}</li>`).join("")}</ul>
-            </div>
-            <div class="kpi-box">
-              <strong>⚡ Tensiones y Divergencias</strong>
-              <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(sys.tensions_and_divergences || []).map((x) => `<li>${x}</li>`).join("")}</ul>
-            </div>
-            <div class="kpi-box">
-              <strong>🧭 Recomendaciones Accionables</strong>
-              <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(sys.actionable_recommendations || []).map((x) => `<li>${x}</li>`).join("")}</ul>
-            </div>
-          </div>
-
-          <div class="kpi-box" style="margin-bottom:16px;">
-            <strong>💬 Citas Representativas</strong>
-            <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;display:flex;flex-direction:column;gap:4px;">${(sys.key_quotes || []).map((q) => `<li>${q}</li>`).join("")}</ul>
-          </div>
-
-          <div class="field" style="margin-bottom:8px;"><label>🎙️ Espacio de Conversación Simulada</label></div>
-          <div class="chat-box" style="max-height:460px;">
-            ${(res.dialogue || []).map((t) => `
-              <div class="chat-msg bot" style="margin-bottom:8px;">
-                <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-size:0.76rem;">
-                  <span><strong style="color:var(--accent);">Ronda ${t.round} · ${t.speaker}</strong> <span class="muted">(${t.macrozona} · ${t.quintil})</span></span>
-                  <span style="color:var(--mint);">Postura: ${t.stance}</span>
-                </div>
-                <div style="font-size:0.86rem;line-height:1.45;">${t.intervention}</div>
+          <div class="focus-split">
+            <div>
+              <div class="field" style="margin-bottom:8px;"><label>🎙️ Espacio de Conversación Simulada</label></div>
+              <div class="chat-box" style="max-height:540px;margin-bottom:0;">
+                ${(res.dialogue || []).map((t) => `
+                  <div class="chat-msg bot" style="margin-bottom:8px;">
+                    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-size:0.76rem;">
+                      <span><strong style="color:var(--gold);">Ronda ${t.round} · ${t.speaker}</strong> <span class="muted">(${t.macrozona} · ${t.quintil})</span></span>
+                      <span style="color:var(--mint);">Postura: ${t.stance}</span>
+                    </div>
+                    <div style="font-size:0.85rem;line-height:1.45;">${t.intervention}</div>
+                  </div>
+                `).join("")}
               </div>
-            `).join("")}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="kpi-box">
+                <strong>🤝 Consensos Transversales</strong>
+                <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(sys.consensus_points || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+              </div>
+              <div class="kpi-box">
+                <strong>⚡ Tensiones y Divergencias</strong>
+                <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(sys.tensions_and_divergences || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+              </div>
+              <div class="kpi-box">
+                <strong>🧭 Recomendaciones Accionables</strong>
+                <ul style="padding-left:16px;font-size:0.8rem;margin-top:6px;">${(sys.actionable_recommendations || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+              </div>
+              <div class="kpi-box">
+                <strong>💬 Citas Representativas</strong>
+                <ul style="padding-left:16px;font-size:0.78rem;margin-top:6px;display:flex;flex-direction:column;gap:4px;">${(sys.key_quotes || []).map((q) => `<li>${q}</li>`).join("")}</ul>
+              </div>
+            </div>
           </div>
         `;
       };
