@@ -510,7 +510,27 @@ async function renderActiveModule() {
             </div>
           </div>
         `).join("")}
+
+        <div class="kpi-box" style="margin-top:16px;border-left:4px solid var(--gold);background:rgba(255,224,102,0.06);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+            <div>
+              <strong style="color:var(--gold);font-size:0.95rem;">🎬 Guión Base para Video Corto RRSS (&lt; 40 seg)</strong>
+              <span class="muted" style="font-size:0.75rem;margin-left:8px;">(~${Math.max(15, Math.round((res.rrss_video_script || "").split(/\s+/).length / 2.4))} seg de locución)</span>
+            </div>
+            <button class="btn-primary" id="nf_copy_script" style="padding:6px 14px;font-size:0.78rem;">📋 Copiar Guión</button>
+          </div>
+          <p id="nf_script_txt" style="font-size:0.92rem;line-height:1.58;color:#f8fafc;">${res.rrss_video_script || ""}</p>
+        </div>
       `;
+      const copyBtn = document.getElementById("nf_copy_script");
+      if (copyBtn) {
+        copyBtn.onclick = async () => {
+          const txt = document.getElementById("nf_script_txt")?.innerText || "";
+          if (navigator.clipboard) await navigator.clipboard.writeText(txt);
+          copyBtn.textContent = "✅ Guión Copiado";
+          setTimeout(() => { copyBtn.textContent = "📋 Copiar Guión"; }, 2200);
+        };
+      }
     };
   } else if (ACTIVE_MOD === "simulador_global") {
     panel.innerHTML = `

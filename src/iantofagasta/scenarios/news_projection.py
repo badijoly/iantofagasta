@@ -62,6 +62,7 @@ class NewsFutureProjection(BaseModel):
     focus_group: list[NewsFocusTurn] = Field(default_factory=list)
     discourse_analysis: DiscourseAnalysis
     osterwalder_empathy_maps: list[OsterwalderMap] = Field(default_factory=list)
+    rrss_video_script: str = ""
 
 
 def _extract_news_snippet(news_text: str, max_len: int = 180) -> str:
@@ -238,6 +239,14 @@ def _deterministic_news_projection(
                 ],
             },
         ],
+        "rrss_video_script": (
+            f"He construido un gemelo digital de Antofagasta y a partir de la noticia '{_extract_news_snippet(news_text, 95)}', "
+            f"le he consultado a los habitantes de la ciudad el año {yr} sobre cómo impacta su vida diaria en {mz} "
+            f"y en el empleo en {sector}. "
+            f"A partir de esto sabemos que, con {proj_pop:,} habitantes proyectados, la ciudadanía condiciona su respaldo "
+            f"a tres cosas concretas: aliviar el costo de vida del hogar, garantizar equidad territorial entre el Norte, Centro y Sur, "
+            f"y cumplir plazos reales en servicios y oportunidades."
+        ).replace(",", "."),
     }
 
 
@@ -288,7 +297,10 @@ def simulate_news_future_projection(
         '  "osterwalder_empathy_maps": [\n'
         '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["...", "..."], "sees": ["...", "..."], "hears": ["...", "..."], "says_and_does": ["...", "..."], "pains": ["...", "..."], "gains": ["...", "..."]},\n'
         '    ... (3 públicos distintos relevantes para la noticia y filtros)\n'
-        "  ]\n"
+        "  ],\n"
+        '  "rrss_video_script": "Guión de menos de 40 segundos (máximo 85 palabras) que SIEMPRE empiece exactamente así: \'He construido un gemelo digital de Antofagasta y a partir de la noticia [resumen breve], le he consultado a los habitantes de la ciudad el año '
+        f'{target_date.year}'
+        ' sobre [tema]. A partir de esto sabemos que [síntesis directa de los principales hallazgos].\'"\n'
         "}"
     )
 
@@ -333,4 +345,13 @@ def simulate_news_future_projection(
         focus_group=[NewsFocusTurn(**t) for t in data.get("focus_group", [])],
         discourse_analysis=DiscourseAnalysis(**data.get("discourse_analysis", {})),
         osterwalder_empathy_maps=[OsterwalderMap(**m) for m in data.get("osterwalder_empathy_maps", [])],
+        rrss_video_script=data.get("rrss_video_script") or _deterministic_news_projection(
+            news_text=news_text,
+            target_date=target_date,
+            years_ahead=years_ahead,
+            proj_pop=proj_pop,
+            proj_tmax=proj_tmax,
+            metrics=metrics,
+            filters=filters,
+        )["rrss_video_script"],
     )

@@ -270,3 +270,4 @@ def test_fastapi_web_endpoints() -> None:
     assert len(nf["focus_group"]) >= 4
     assert len(nf["osterwalder_empathy_maps"]) == 3
     assert nf["discourse_analysis"]["opinion_synthesis"]
+    assert nf["rrss_video_script"].startswith("He construido un gemelo digital de Antofagasta")
