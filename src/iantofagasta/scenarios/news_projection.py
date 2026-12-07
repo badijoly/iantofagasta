@@ -298,9 +298,12 @@ def _summarize_news_for_speech(news_text: str) -> str:
     words = first_sent.split()
     if len(words) > 12:
         words = words[:12]
-        while words and words[-1].lower() in ("de", "del", "en", "y", "o", "para", "por", "el", "la", "los", "las", "a", "con", "un", "una"):
-            words.pop()
-        first_sent = " ".join(words)
+    while words and words[-1].lower().strip(".,;:") in (
+        "de", "del", "en", "y", "o", "para", "por", "el", "la", "los", "las",
+        "a", "con", "un", "una", "que", "cual", "donde", "como", "su", "sus",
+    ):
+        words.pop()
+    first_sent = " ".join(words)
     if first_sent:
         first_sent = first_sent[0].lower() + first_sent[1:]
     return f"sobre {first_sent}"
@@ -401,37 +404,36 @@ def _compose_rrss_script(
 
     if form_pct >= 50:
         labor_clause = (
-            f"en {sec_plain}, donde un {form_pct}% tiene empleo formal estable, los trabajadores perciben oportunidades "
-            f"de reconversión y eficiencia frente a traslados que hoy promedian {vel} km/h"
+            f"en {sec_plain} ({form_pct}% empleo formal), los trabajadores ven oportunidades de eficiencia frente a traslados de {vel} km/h"
         )
     else:
         labor_clause = (
-            f"en {mz_plain}, donde un {inf_pct}% trabaja sin red formal y los arriendos bordean ${arr_k} mil, "
-            f"muchos hogares sienten presión directa sobre su presupuesto diario"
+            f"en {mz_plain} ({inf_pct}% sin red formal y arriendos de ${arr_k} mil), los hogares sienten presión directa en su presupuesto"
         )
 
-    if opinion_synthesis and len(opinion_synthesis.strip()) > 55:
-        clean_syn = opinion_synthesis.strip().rstrip(".")
-        if len(clean_syn) > 135:
-            clean_syn = clean_syn[:132].rsplit(" ", 1)[0].rstrip(".,;:")
+    first_syn_sent = ""
+    if opinion_synthesis and len(opinion_synthesis.strip()) > 45:
+        cand = opinion_synthesis.strip().split(".")[0].strip()
+        if 8 <= len(cand.split()) <= 26:
+            first_syn_sent = cand[0].lower() + cand[1:]
+
+    if first_syn_sent:
         hallazgo = (
-            f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, {clean_syn[0].lower()}{clean_syn[1:]}. "
-            f"Al cruzar los datos, vemos un contraste claro: mientras {labor_clause}, "
-            f"{who_plain} expresan preocupación por la seguridad barrial y el costo de acceso"
+            f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, {first_syn_sent}. "
+            f"Al cruzar los datos, mientras {labor_clause}, {who_plain} expresan preocupación por la seguridad y el costo de acceso"
         )
     else:
         hallazgo = (
-            f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, las personas perciben efectos diferenciados. "
-            f"Por un lado, {labor_clause}; por otro, {who_plain} tienden a sentir preocupación por la seguridad, "
-            f"el costo de vida y si los beneficios llegarán por igual desde el sur al sector norte. "
-            f"En conjunto, valorarían medidas concretas de integración y acompañamiento ciudadano"
+            f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, las personas perciben efectos desiguales. "
+            f"Mientras {labor_clause}, {who_plain} sienten preocupación por la seguridad, "
+            f"el costo de vida y la equidad entre barrios"
         )
 
     return (
         f"He construido un gemelo digital de Antofagasta y a partir de la noticia {news_clause}, "
-        f"le he consultado a los habitantes de la ciudad el año {target_year} sobre {tema}. "
+        f"consultamos a los habitantes el año {target_year} sobre {tema}. "
         f"A partir de esto observamos que {hallazgo}. "
-        f"¿Y tú qué opinas: percibes que esto mejoraría la vida en {mz_plain} o abriría nuevas tensiones en Antofagasta? Te leo en los comentarios."
+        f"¿Y tú qué opinas: mejoraría la vida en {mz_plain} o abriría nuevas tensiones? Te leo en comentarios."
     )
 
 
@@ -729,23 +731,23 @@ def simulate_news_future_projection(
                 "}"
             )
             p2 = prompt_base + (
-                "Responde SOLO en JSON válido con 'focus_group', 'osterwalder_empathy_maps' y 'behavioral_observatory' (meta-observador no participante de conducta real, adaptado 100% al tema de la noticia: seguridad, vivienda, educación, salud, empleo, clima o movilidad). "
-                "PROHIBIDO repetir la misma frase entre participantes o entre cuadrantes del mapa:\n"
+                "Responde SOLO en JSON válido con 'focus_group', 'osterwalder_empathy_maps' y 'behavioral_observatory'. "
+                "PROHIBIDO usar puntos suspensivos '...', corchetes '[]' o copiar etiquetas del esquema. Cada campo debe ser una oración completa y específica a la noticia:\n"
                 "{\n"
-                '  "focus_group": [{"round": 1, "speaker": "...", "segment": "...", "stance": "...", "intervention": "opinión concreta de 15-25 palabras"}, ... (5 turnos únicos en 2 rondas)],\n'
+                '  "focus_group": [{"round": 1, "speaker": "Nombre y rol", "segment": "sector y perfil", "stance": "postura", "intervention": "opinión concreta de 18 a 28 palabras"}, ... (5 turnos únicos en 2 rondas)],\n'
                 '  "osterwalder_empathy_maps": [\n'
-                '    {"persona_label": "Público 1...", "segment_tag": "...", "thinks_and_feels": ["..."], "sees": ["..."], "hears": ["..."], "says_and_does": ["..."], "pains": ["..."], "gains": ["..."]},\n'
-                '    {"persona_label": "Público 2...", "segment_tag": "...", "thinks_and_feels": ["..."], "sees": ["..."], "hears": ["..."], "says_and_does": ["..."], "pains": ["..."], "gains": ["..."]},\n'
-                '    {"persona_label": "Público 3...", "segment_tag": "...", "thinks_and_feels": ["..."], "sees": ["..."], "hears": ["..."], "says_and_does": ["..."], "pains": ["..."], "gains": ["..."]}\n'
+                '    {"persona_label": "Público A", "segment_tag": "perfil", "thinks_and_feels": ["oración completa"], "sees": ["oración completa"], "hears": ["oración completa"], "says_and_does": ["oración completa"], "pains": ["oración completa"], "gains": ["oración completa"]},\n'
+                '    {"persona_label": "Público B", "segment_tag": "perfil", "thinks_and_feels": ["oración completa"], "sees": ["oración completa"], "hears": ["oración completa"], "says_and_does": ["oración completa"], "pains": ["oración completa"], "gains": ["oración completa"]},\n'
+                '    {"persona_label": "Público C", "segment_tag": "perfil", "thinks_and_feels": ["oración completa"], "sees": ["oración completa"], "hears": ["oración completa"], "says_and_does": ["oración completa"], "pains": ["oración completa"], "gains": ["oración completa"]}\n'
                 "  ],\n"
                 '  "behavioral_observatory": {\n'
-                '    "say_do_gaps": [{"declared_attitude": "lo que declaran...", "observed_behavior": "lo que realmente hacen...", "comb_barrier": "Capacidad/Oportunidad/Motivación...", "gap_magnitude_pct": 28.0}],\n'
+                '    "say_do_gaps": [{"declared_attitude": "actitud declarada en el debate", "observed_behavior": "conducta real observada con cifras o fricciones concretas", "comb_barrier": "Capacidad económica u Oportunidad física específica", "gap_magnitude_pct": 28.0}],\n'
                 '    "ethnographic_log": [\n'
-                '      {"window": "Mañana (07:30–09:30)", "node": "nodo urbano relevante a la noticia...", "observed_conduct": "solo conductas observables sin entrevistar..."},\n'
-                '      {"window": "Tarde (13:00–17:00)", "node": "...", "observed_conduct": "..."},\n'
-                '      {"window": "Noche (19:30–22:30)", "node": "...", "observed_conduct": "..."}\n'
+                '      {"window": "Mañana (07:30–09:30)", "node": "lugar específico de Antofagasta", "observed_conduct": "observación detallada de 20-30 palabras sobre conductas visibles sin entrevistar"},\n'
+                '      {"window": "Tarde (13:00–17:00)", "node": "segundo lugar específico", "observed_conduct": "observación detallada de 20-30 palabras sobre conductas visibles"},\n'
+                '      {"window": "Noche (19:30–22:30)", "node": "tercer lugar específico", "observed_conduct": "observación detallada de 20-30 palabras sobre conductas visibles"}\n'
                 "    ],\n"
-                '    "behavioral_synthesis": "síntesis de lo que la gente realmente hace frente a esta noticia"\n'
+                '    "behavioral_synthesis": "síntesis analítica de lo que la gente hace en la práctica"\n'
                 "  }\n"
                 "}"
             )
@@ -851,23 +853,47 @@ def simulate_news_future_projection(
         if "?" not in final_script and "comentarios" not in final_script.lower():
             final_script = final_script.rstrip(".") + ". ¿Y tú qué opinas sobre este futuro para Antofagasta? Te leo en los comentarios."
 
-    # Gate 6: Behavioral Observatory (always keep quantitative indicators + domain + non-repetitive field log)
+    # Gate 6: Behavioral Observatory
+    # For local 3B Ollama, always use the domain-adaptive empirical COM-B + Antofagasta Meta-Observer engine
+    # to avoid hallucinated Santiago places or echoed schema strings; accept LLM observatory only for Gemini after strict checks.
     bo_det = det_fb["behavioral_observatory"]
-    bo_raw = data.get("behavioral_observatory")
+    bo_raw = data.get("behavioral_observatory") if used_label.startswith("gemini:") else None
+    bad_markers = (
+        "...", "lo que declaran", "lo que realmente hacen", "capacidad/oportunidad",
+        "nodo urbano", "observación detallada", "lugar específico",
+        "actitud declarada", "conducta real observada", "capacidad económica u oportunidad",
+    )
     if not isinstance(bo_raw, dict):
         bo_final = bo_det
     else:
         log_raw = bo_raw.get("ethnographic_log") or []
         gaps_raw = bo_raw.get("say_do_gaps") or []
         log_texts = [str(l.get("observed_conduct", "")).strip() for l in log_raw if isinstance(l, dict)]
-        valid_log = len(log_raw) == 3 and len(set(log_texts)) == 3 and all(len(t) >= 25 for t in log_texts)
-        valid_gaps = len(gaps_raw) >= 1 and all(isinstance(g, dict) and len(str(g.get("observed_behavior", ""))) >= 20 for g in gaps_raw)
+        log_nodes = [str(l.get("node", "")).strip() for l in log_raw if isinstance(l, dict)]
+        valid_log = (
+            len(log_raw) == 3
+            and len(set(log_texts)) == 3
+            and all(len(t) >= 65 and not t.lower().startswith("observo conductas") and not any(m in t.lower() for m in bad_markers) for t in log_texts)
+            and all(len(n) >= 6 and not any(m in n.lower() for m in bad_markers) for n in log_nodes)
+        )
+        valid_gaps = (
+            len(gaps_raw) >= 1
+            and all(
+                isinstance(g, dict)
+                and len(str(g.get("declared_attitude", ""))) >= 30
+                and len(str(g.get("observed_behavior", ""))) >= 35
+                and not any(m in (str(g.get("declared_attitude", "")) + " " + str(g.get("observed_behavior", "")) + " " + str(g.get("comb_barrier", ""))).lower() for m in bad_markers)
+                for g in gaps_raw
+            )
+        )
+        syn_raw = str(bo_raw.get("behavioral_synthesis", "")).strip()
+        valid_syn = len(syn_raw) >= 50 and not any(m in syn_raw.lower() for m in bad_markers)
         bo_final = {
             "domain_detected": bo_det["domain_detected"],
             "indicators": bo_det["indicators"],
             "say_do_gaps": gaps_raw if valid_gaps else bo_det["say_do_gaps"],
             "ethnographic_log": log_raw if valid_log else bo_det["ethnographic_log"],
-            "behavioral_synthesis": bo_raw.get("behavioral_synthesis") if len(str(bo_raw.get("behavioral_synthesis", ""))) >= 40 else bo_det["behavioral_synthesis"],
+            "behavioral_synthesis": syn_raw if valid_syn else bo_det["behavioral_synthesis"],
         }
 
     return NewsFutureProjection(
