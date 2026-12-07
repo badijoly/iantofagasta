@@ -4,6 +4,7 @@ and Alexander Osterwalder Empathy Maps for IAntofagasta Digital Twin (2026-2050)
 
 from __future__ import annotations
 
+import re
 from datetime import date
 import json
 from pathlib import Path
@@ -71,6 +72,25 @@ def _extract_news_snippet(news_text: str, max_len: int = 180) -> str:
     return clean if len(clean) <= max_len else clean[: max_len - 3] + "..."
 
 
+def _extract_news_facts(news_text: str, target_date: date) -> dict[str, object]:
+    """Extract mentioned years, key quantitative phrases, and timeline anchor relative to target_date."""
+    years_found = sorted({int(y) for y in re.findall(r"\b(20[2-4][0-9])\b", news_text)})
+    past_years = [y for y in years_found if y < target_date.year]
+    if past_years:
+        latest_past = past_years[-1]
+        diff = target_date.year - latest_past
+        timeline_note = (
+            f"En el año simulado {target_date.year}, los hitos de {', '.join(map(str, past_years))} "
+            f"YA OCURRIERON (han pasado {diff} años desde {latest_past}); analiza cómo la ciudad vive sus consecuencias en {target_date.year}, NO como algo futuro."
+        )
+    else:
+        timeline_note = f"Sitúa todo el análisis en el año simulado {target_date.year}."
+
+    nums = re.findall(r"(?:\$?\d[\d\.,]*\s*(?:mil|millones|estaciones|habitantes|años|meses|m²|%|km/h)?)", news_text, flags=re.IGNORECASE)
+    key_figures = [n.strip() for n in nums if len(n.strip()) >= 3][:6]
+    return {"years_mentioned": years_found, "timeline_note": timeline_note, "key_figures": key_figures}
+
+
 def _summarize_news_for_speech(news_text: str) -> str:
     """Turn raw news headline/body into a natural spoken 'sobre ...' clause without bureaucratic boilerplate."""
     import re
@@ -81,9 +101,9 @@ def _summarize_news_for_speech(news_text: str) -> str:
     clean = re.sub(r"^ingres[oó] a la oficina de partes[^,]*?(?:propuesta|proyecto|iniciativa)\s+(?:privada\s+)?(?:de\s+[^,]+?)?\s*(?:para|sobre|bajo)?\s*", "", clean, flags=re.IGNORECASE)
     first_sent = clean.split(".")[0].strip()
     words = first_sent.split()
-    if len(words) > 10:
-        words = words[:10]
-        while words and words[-1].lower() in ("de", "del", "en", "y", "o", "para", "por", "el", "la", "los", "las", "a", "con"):
+    if len(words) > 12:
+        words = words[:12]
+        while words and words[-1].lower() in ("de", "del", "en", "y", "o", "para", "por", "el", "la", "los", "las", "a", "con", "un", "una"):
             words.pop()
         first_sent = " ".join(words)
     if first_sent:
@@ -177,35 +197,46 @@ def _compose_rrss_script(
 
     metrics = metrics or {}
     tctx = tctx or {}
-    inf_pct = round(float(metrics.get("informal_or_unemployed_pct", 34.0)))
+    form_pct = round(float(metrics.get("formal_employment_pct", 62.0)))
+    inf_pct = round(float(metrics.get("informal_or_unemployed_pct", 24.0)))
     arr_k = round(int(tctx.get("arriendo_prom_clp", 650000)) / 1000)
     vel = tctx.get("vel_punta_kmh", 21.0)
+    facts = _extract_news_facts(news_text, date(target_year, 1, 1))
+    fig_hint = f" ({', '.join(facts['key_figures'][:2])})" if facts["key_figures"] else ""
 
-    if opinion_synthesis and len(opinion_synthesis.strip()) > 40:
+    if form_pct >= 50:
+        labor_clause = (
+            f"en {sec_plain}, donde un {form_pct}% tiene empleo formal estable, los trabajadores perciben oportunidades "
+            f"de reconversión y eficiencia frente a traslados que hoy promedian {vel} km/h"
+        )
+    else:
+        labor_clause = (
+            f"en {mz_plain}, donde un {inf_pct}% trabaja sin red formal y los arriendos bordean ${arr_k} mil, "
+            f"muchos hogares sienten presión directa sobre su presupuesto diario"
+        )
+
+    if opinion_synthesis and len(opinion_synthesis.strip()) > 55:
         clean_syn = opinion_synthesis.strip().rstrip(".")
-        if len(clean_syn) > 320:
-            clean_syn = clean_syn[:317].rsplit(" ", 1)[0] + "..."
-        extra_layer = ""
-        if consensus_and_cleavages:
-            c0 = str(consensus_and_cleavages[0]).replace("Consenso:", "").strip().rstrip(".")
-            if c0 and "[" not in c0:
-                extra_layer = f" Además, al cruzar los datos de empleo ({inf_pct}% sin red formal) y costo de vida en {mz_plain} (arriendos cercanos a ${arr_k} mil y traslados a {vel} km/h), {who_plain} expresarían preocupación si {c0[0].lower()}{c0[1:]} no se traduce en mejoras concretas en su sector."
+        if len(clean_syn) > 135:
+            clean_syn = clean_syn[:132].rsplit(" ", 1)[0].rstrip(".,;:")
         hallazgo = (
-            f"en una ciudad que superará los {pop_k} habitantes, las personas tienden a percibir que {clean_syn[0].lower()}{clean_syn[1:]}.{extra_layer}"
+            f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, {clean_syn[0].lower()}{clean_syn[1:]}. "
+            f"Al cruzar los datos, vemos un contraste claro: mientras {labor_clause}, "
+            f"{who_plain} expresan preocupación por la seguridad barrial y el costo de acceso"
         )
     else:
         hallazgo = (
-            f"en una ciudad sobre los {pop_k} habitantes, los vecinos perciben efectos desiguales: "
-            f"quienes tienen empleo estable valoran el dinamismo, mientras en {mz_plain} —con {inf_pct}% sin red formal, "
-            f"arriendos cercanos a ${arr_k} mil y traslados a {vel} km/h— {who_plain} sienten presión en su presupuesto. "
-            f"En síntesis, apreciarían reglas transparentes y retorno visible en su barrio"
+            f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, las personas perciben efectos diferenciados. "
+            f"Por un lado, {labor_clause}; por otro, {who_plain} tienden a sentir preocupación por la seguridad, "
+            f"el costo de vida y si los beneficios llegarán por igual desde el sur al sector norte. "
+            f"En conjunto, valorarían medidas concretas de integración y acompañamiento ciudadano"
         )
 
     return (
         f"He construido un gemelo digital de Antofagasta y a partir de la noticia {news_clause}, "
         f"le he consultado a los habitantes de la ciudad el año {target_year} sobre {tema}. "
         f"A partir de esto observamos que {hallazgo}. "
-        f"¿Y tú qué opinas: percibes que esto mejoraría la vida en {mz_plain} o aumentaría las brechas en Antofagasta? Te leo en los comentarios."
+        f"¿Y tú qué opinas: percibes que esto mejoraría la vida en {mz_plain} o abriría nuevas tensiones en Antofagasta? Te leo en los comentarios."
     )
 
 
@@ -438,33 +469,37 @@ def simulate_news_future_projection(
         else:
             chosen = "offline"
 
-    prompt = (
+    facts = _extract_news_facts(news_text, target_date)
+
+    prompt_base = (
         "Eres un analista de datos urbanos y divulgador científico de IAntofagasta (Antofagasta, Chile).\n"
         f"FECHA OBJETIVO SIMULADA: {target_date.isoformat()} (+{years_ahead} años desde hoy)\n"
+        f"ANCLAJE TEMPORAL OBLIGATORIO: {facts['timeline_note']}\n"
+        f"CIFRAS CLAVE DE LA NOTICIA: {', '.join(facts['key_figures']) or 'N/A'}\n"
         f"PROYECCIÓN DEMOGRÁFICA DE LA CIUDAD: {proj_pop:,} habitantes · Tmax estival: {proj_tmax} °C\n"
         f"FILTROS SELECCIONADOS: {json.dumps(filters, ensure_ascii=False)}\n"
         f"DATOS EMPÍRICOS DEL SUBGRUPO: {json.dumps(metrics, ensure_ascii=False)}\n"
-        f"DATOS TERRITORIALES DE {dom_mz} (Vivienda/Seguridad/Educación/Movilidad): {json.dumps(tctx, ensure_ascii=False)}\n"
-        f"NOTICIA ACTUAL:\n\"\"\"\n{news_text.strip()}\n\"\"\"\n\n"
-        "REGLA DE PROFUNDIDAD ANALÍTICA Y TONO NO CATEGÓRICO: NO hagas resúmenes descriptivos ni frases genéricas, y NUNCA afirmes certezas absolutas porque hablamos de simulaciones sobre lo que opina la gente. "
-        "Usa siempre verbos de percepción y tendencia ('las personas perciben', 'aprecian', 'tienden a sentir', 'expresan preocupación', 'proyectan que', 'valorarían'). "
-        "Interpreta qué se desprende de los datos (informalidad laboral vs arriendo, velocidad vial, brechas Norte-Sur, tarifas) y qué tensiones emergen. "
-        "Nota: 'senior_65_plus_pct' es la proporción actual, NO un aumento porcentual anual.\n"
-        "REGLA ANTI-REPETICIÓN: En 'focus_group', CADA uno de los 5 turnos debe tener una intervención ÚNICA y distinta (PROHIBIDO repetir la misma frase entre participantes; la Ronda 2 debe responder explícitamente a la Ronda 1 citando detalles concretos de la noticia). "
-        "En 'osterwalder_empathy_maps', cada viñeta debe ser una frase completa y concreta (8 a 16 palabras), nunca etiquetas sueltas de 2 palabras.\n"
+        f"DATOS TERRITORIALES DE {dom_mz}: {json.dumps(tctx, ensure_ascii=False)}\n"
+        f"NOTICIA:\n\"\"\"\n{news_text.strip()}\n\"\"\"\n\n"
+        "REGLAS: NO afirmes certezas absolutas (usa 'perciben', 'aprecian', 'tienden a sentir', 'expresan preocupación'). "
+        "Respeta los datos reales del subgrupo (si formal_employment_pct > 50%, analiza reconversión y empleo formal, NO inventes alta informalidad). "
+        "Nota: 'senior_65_plus_pct' es la proporción actual, NO un crecimiento anual.\n"
+    )
+
+    prompt_full = prompt_base + (
         "Responde SOLO en JSON válido con esta estructura exacta:\n"
         "{\n"
-        '  "city_evolution_summary": "párrafo de 3-4 frases explicando qué se desprende de los datos y la evolución de la ciudad al año objetivo",\n'
-        '  "structural_impacts": {"urbano_territorial": "...", "economico_laboral": "...", "sociodemografico": "...", "institucional_civico": "..."},\n'
+        '  "city_evolution_summary": "párrafo analítico de 3-4 frases sobre qué se desprende de los datos al año objetivo",\n'
+        '  "structural_impacts": {"urbano_territorial": "frase distinta...", "economico_laboral": "frase distinta...", "sociodemografico": "frase distinta...", "institucional_civico": "frase distinta..."},\n'
         '  "focus_group": [{"round": 1, "speaker": "...", "segment": "...", "stance": "...", "intervention": "..."}, ... (5 turnos ÚNICOS en 2 rondas)],\n'
-        '  "discourse_analysis": {"emotional_tone": "...", "dominant_frames": ["...", "...", "..."], "key_concepts": ["...", "...", "...", "..."], "opinion_synthesis": "...", "consensus_and_cleavages": ["...", "..."]},\n'
+        '  "discourse_analysis": {"emotional_tone": "tono breve...", "dominant_frames": ["marco completo 8-14 palabras...", "marco completo...", "marco completo..."], "key_concepts": ["...", "...", "...", "..."], "opinion_synthesis": "síntesis analítica distinta al tono emocional...", "consensus_and_cleavages": ["...", "..."]},\n'
         '  "osterwalder_empathy_maps": [\n'
-        '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["frase completa...", "frase completa..."], "sees": ["frase completa...", "frase completa..."], "hears": ["frase completa...", "frase completa..."], "says_and_does": ["frase completa...", "frase completa..."], "pains": ["frase completa...", "frase completa..."], "gains": ["frase completa...", "frase completa..."]},\n'
-        '    ... (3 públicos claramente distintos relevantes para la noticia y filtros)\n'
+        '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["frase única 8-16 palabras..."], "sees": ["frase única diferente..."], "hears": ["frase única diferente..."], "says_and_does": ["frase única diferente..."], "pains": ["dolor concreto diferente..."], "gains": ["ganancia esperada diferente..."]},\n'
+        '    ... (3 públicos distintos sin repetir frases entre cuadrantes ni personas)\n'
         "  ],\n"
-        '  "rrss_video_script": "Redacta un guión fluido y profundo de divulgación para video corto (hasta 60 segundos, entre 115 y 145 palabras) basado EXCLUSIVAMENTE en la NOTICIA ingresada y en los hallazgos generados. Aprovecha el minuto para explicar los matices y tensiones entre distintos públicos (quiénes perciben oportunidades y quiénes sienten preocupación por costos, empleo o territorio) usando los datos simulados. Usa tono NO categórico centrado en percepciones (las personas perciben, sienten, aprecian, valorarían), SIN frases burocráticas (no digas Oficina de Partes, con fecha...), SIN jerga técnica (no digas Q1-Q5, quintil, macrozona ni senior), SIN corchetes [] ni comillas. Comienza exactamente con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (resume el tema en 6-10 palabras naturales), le he consultado a los habitantes de la ciudad el año '
+        '  "rrss_video_script": "Guión hablado para video corto (115 a 145 palabras, ~50-58 seg), sin jerga técnica (Q1-Q5, quintil, macrozona) ni corchetes. Empieza con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (...), le he consultado a los habitantes de la ciudad el año '
         f'{target_date.year}'
-        ' sobre (indica el tema central); continúa con: A partir de esto observamos que las personas perciben (desarrolla el análisis profundo con contraste de públicos y condiciones de bienestar); y cierra SIEMPRE con un Call to Action en pregunta invitando a opinar en comentarios."\n'
+        ' sobre (...); sigue con: A partir de esto observamos que las personas perciben (...); y cierra con una pregunta Call to Action."\n'
         "}"
     )
 
@@ -472,46 +507,103 @@ def simulate_news_future_projection(
     used_label = chosen
     if chosen == "gemini" and avail["gemini"]:
         try:
-            data = _call_gemini(prompt)
+            data = _call_gemini(prompt_full)
             used_label = f"gemini:{GEMINI_MODEL}"
         except Exception:
             data = None
     elif chosen == "ollama" and avail["ollama"]:
+        # Two focused calls so 3B local model does not collapse or copy-paste across 25 fields
         try:
-            data = _call_ollama(prompt)
-            used_label = f"ollama:{OLLAMA_MODEL}"
+            p1 = prompt_base + (
+                "Responde SOLO en JSON válido con las claves:\n"
+                "{\n"
+                '  "city_evolution_summary": "párrafo de 3-4 frases interpretando datos y cifras de la noticia al año objetivo",\n'
+                '  "structural_impacts": {"urbano_territorial": "impacto urbano...", "economico_laboral": "impacto laboral en el sector...", "sociodemografico": "impacto demográfico...", "institucional_civico": "impacto institucional..."},\n'
+                '  "discourse_analysis": {"emotional_tone": "breve descripción del clima emocional", "dominant_frames": ["marco completo de 8-14 palabras", "segundo marco completo", "tercer marco completo"], "key_concepts": ["concepto1", "concepto2", "concepto3", "concepto4"], "opinion_synthesis": "síntesis analítica profunda distinta al tono emocional", "consensus_and_cleavages": ["consenso...", "clivaje..."]},\n'
+                '  "rrss_video_script": "Guión fluido de 120 a 145 palabras (~55 seg), lenguaje divulgativo sin Q1-Q5/quintil/macrozona. Empieza con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (...), le he consultado a los habitantes de la ciudad el año '
+                f'{target_date.year}'
+                ' sobre (...); sigue con: A partir de esto observamos que las personas perciben (...); cierra con una pregunta Call to Action."\n'
+                "}"
+            )
+            p2 = prompt_base + (
+                "Responde SOLO en JSON válido con 'focus_group' y 'osterwalder_empathy_maps'. "
+                "PROHIBIDO repetir la misma frase entre participantes o entre cuadrantes del mapa:\n"
+                "{\n"
+                '  "focus_group": [{"round": 1, "speaker": "...", "segment": "...", "stance": "...", "intervention": "opinión concreta de 15-25 palabras"}, ... (5 turnos únicos en 2 rondas)],\n'
+                '  "osterwalder_empathy_maps": [\n'
+                '    {"persona_label": "Público 1...", "segment_tag": "...", "thinks_and_feels": ["..."], "sees": ["..."], "hears": ["..."], "says_and_does": ["..."], "pains": ["..."], "gains": ["..."]},\n'
+                '    {"persona_label": "Público 2...", "segment_tag": "...", "thinks_and_feels": ["..."], "sees": ["..."], "hears": ["..."], "says_and_does": ["..."], "pains": ["..."], "gains": ["..."]},\n'
+                '    {"persona_label": "Público 3...", "segment_tag": "...", "thinks_and_feels": ["..."], "sees": ["..."], "hears": ["..."], "says_and_does": ["..."], "pains": ["..."], "gains": ["..."]}\n'
+                "  ]\n"
+                "}"
+            )
+            d1 = _call_ollama(p1)
+            d2 = _call_ollama(p2)
+            if isinstance(d1, dict) and isinstance(d2, dict):
+                data = {**d1, **d2}
+                used_label = f"ollama:{OLLAMA_MODEL}"
         except Exception:
             data = None
 
+    det_fb = _deterministic_news_projection(
+        news_text=news_text,
+        target_date=target_date,
+        years_ahead=years_ahead,
+        proj_pop=proj_pop,
+        proj_tmax=proj_tmax,
+        metrics=metrics,
+        filters=filters,
+        tctx=tctx,
+    )
+
     if not isinstance(data, dict) or "discourse_analysis" not in data or "osterwalder_empathy_maps" not in data:
-        data = _deterministic_news_projection(
-            news_text=news_text,
-            target_date=target_date,
-            years_ahead=years_ahead,
-            proj_pop=proj_pop,
-            proj_tmax=proj_tmax,
-            metrics=metrics,
-            filters=filters,
-            tctx=tctx,
-        )
+        data = det_fb
         used_label = "offline-statistical-grounded"
 
-    # Quality gate: if LLM repeated identical focus_group interventions, enrich from deterministic multi-actor dialogue
+    # Gate 1: Focus group deduplication
     fg_raw = data.get("focus_group", [])
     fg_texts = [str(t.get("intervention", "")).strip() for t in fg_raw if isinstance(t, dict)]
     if len(set(fg_texts)) < max(3, len(fg_texts) - 1):
-        det_fb = _deterministic_news_projection(
-            news_text=news_text,
-            target_date=target_date,
-            years_ahead=years_ahead,
-            proj_pop=proj_pop,
-            proj_tmax=proj_tmax,
-            metrics=metrics,
-            filters=filters,
-            tctx=tctx,
-        )
         data["focus_group"] = det_fb["focus_group"]
 
+    # Gate 2: Osterwalder cross-quadrant & cross-persona orthogonality
+    maps_raw = data.get("osterwalder_empathy_maps", [])
+    all_bullets: list[str] = []
+    bad_maps = len(maps_raw) < 2
+    for om in maps_raw:
+        if not isinstance(om, dict):
+            bad_maps = True
+            break
+        q_vals = []
+        for k in ("thinks_and_feels", "sees", "hears", "says_and_does", "pains", "gains"):
+            items = om.get(k) or []
+            if not items or len(str(items[0]).strip()) < 22:
+                bad_maps = True
+            q_vals.extend(str(x).strip().lower() for x in items)
+        if len(set(q_vals)) < max(3, len(q_vals) - 1):
+            bad_maps = True
+        all_bullets.extend(q_vals)
+    if not bad_maps and len(set(all_bullets)) < len(all_bullets) * 0.65:
+        bad_maps = True
+    if bad_maps:
+        data["osterwalder_empathy_maps"] = det_fb["osterwalder_empathy_maps"]
+
+    # Gate 3: Discourse frames & synthesis distinctness
+    da_dict = data.get("discourse_analysis", {})
+    frames = da_dict.get("dominant_frames") or []
+    if len(frames) < 2 or any(len(str(f).split()) < 4 for f in frames):
+        da_dict["dominant_frames"] = det_fb["discourse_analysis"]["dominant_frames"]
+    if str(da_dict.get("opinion_synthesis", "")).strip().lower() == str(da_dict.get("emotional_tone", "")).strip().lower():
+        da_dict["opinion_synthesis"] = det_fb["discourse_analysis"]["opinion_synthesis"]
+    data["discourse_analysis"] = da_dict
+
+    # Gate 4: Structural impacts distinctness
+    si_dict = data.get("structural_impacts", {})
+    si_vals = [str(v).strip().lower() for v in si_dict.values() if v]
+    if len(set(si_vals)) < 3:
+        data["structural_impacts"] = det_fb["structural_impacts"]
+
+    # Gate 5: RRSS 60s length (>= 105 words) + anti-jargon + news relevance
     raw_script = (data.get("rrss_video_script") or "").strip()
     raw_low = raw_script.lower()
     has_placeholders = ("[" in raw_script) or ("]" in raw_script) or ("<" in raw_script)
@@ -521,7 +613,8 @@ def simulate_news_future_projection(
     news_kw = [w.strip(".,;:¡!¿?\"'()") for w in news_text.lower().split() if len(w.strip(".,;:¡!¿?\"'()")) >= 5]
     mentions_news = (not news_kw) or any(w in raw_low for w in news_kw)
     valid_prefix = raw_script.startswith("He construido un gemelo digital de Antofagasta")
-    if not raw_script or has_placeholders or has_jargon or has_bureaucracy or has_leaked or not mentions_news or not valid_prefix or len(raw_script) < 90:
+    enough_depth = len(raw_script.split()) >= 105
+    if not raw_script or not enough_depth or has_placeholders or has_jargon or has_bureaucracy or has_leaked or not mentions_news or not valid_prefix:
         da_obj = DiscourseAnalysis(**data.get("discourse_analysis", {}))
         mz_lbl = ", ".join(filters.get("macrozona") or [dom_mz])
         q_lbl = ", ".join(filters.get("quintil") or [metrics.get("dominant_quintil", "todos los quintiles")])
