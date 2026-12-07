@@ -50,6 +50,33 @@ class DiscourseAnalysis(BaseModel):
     consensus_and_cleavages: list[str] = Field(default_factory=list)
 
 
+class BehaviorIndicator(BaseModel):
+    label: str
+    pct: float
+    detail: str
+
+
+class SayDoGap(BaseModel):
+    declared_attitude: str
+    observed_behavior: str
+    comb_barrier: str
+    gap_magnitude_pct: float
+
+
+class FieldObservationTurn(BaseModel):
+    window: str
+    node: str
+    observed_conduct: str
+
+
+class BehavioralObservatory(BaseModel):
+    domain_detected: str
+    indicators: list[BehaviorIndicator] = Field(default_factory=list)
+    say_do_gaps: list[SayDoGap] = Field(default_factory=list)
+    ethnographic_log: list[FieldObservationTurn] = Field(default_factory=list)
+    behavioral_synthesis: str = ""
+
+
 class NewsFutureProjection(BaseModel):
     target_date: str
     years_ahead: float
@@ -64,6 +91,7 @@ class NewsFutureProjection(BaseModel):
     focus_group: list[NewsFocusTurn] = Field(default_factory=list)
     discourse_analysis: DiscourseAnalysis
     osterwalder_empathy_maps: list[OsterwalderMap] = Field(default_factory=list)
+    behavioral_observatory: BehavioralObservatory | None = None
     rrss_video_script: str = ""
 
 
@@ -89,6 +117,173 @@ def _extract_news_facts(news_text: str, target_date: date) -> dict[str, object]:
     nums = re.findall(r"(?:\$?\d[\d\.,]*\s*(?:mil|millones|estaciones|habitantes|años|meses|m²|%|km/h)?)", news_text, flags=re.IGNORECASE)
     key_figures = [n.strip() for n in nums if len(n.strip()) >= 3][:6]
     return {"years_mentioned": years_found, "timeline_note": timeline_note, "key_figures": key_figures}
+
+
+def _detect_news_domain(news_text: str) -> str:
+    """Classify any news topic into a primary urban behavioral domain."""
+    txt = news_text.lower()
+    rules = [
+        ("Seguridad y Espacio Público", ("robo", "delito", "seguridad", "inseguridad", "carabineros", "nocturn", "violencia", "iluminación", "luminaria")),
+        ("Vivienda, Arriendo y Suelo", ("arriendo", "vivienda", "campamento", "habitacional", "suelo", "inmobili", "hacinamiento", "subsidio")),
+        ("Educación y Salud", ("colegio", "escuela", "liceo", "simce", "paes", "universidad", "educación", "matrícula", "cesfam", "hospital", "salud", "lista de espera")),
+        ("Clima, Agua y Energía", ("calor", "el niño", "desaladora", "agua", "sequía", "tarifa eléctrica", "luz", "pm10", "contaminación", "uv", "borde costero")),
+        ("Empleo, Minería y Economía", ("empleo", "trabajo", "minera", "litio", "cobre", "pyme", "comercio", "empresa", "sueldo", "automatización", "puerto")),
+        ("Movilidad y Transporte", ("metro", "transporte", "estacionamiento", "bus", "micro", "colectivo", "congestión", "tránsito", "ciclovía", "corredor", "tarifa")),
+    ]
+    best_dom, best_hits = "Dinámica Urbana General", 0
+    for dom, kws in rules:
+        hits = sum(1 for k in kws if k in txt)
+        if hits > best_hits:
+            best_dom, best_hits = dom, hits
+    return best_dom
+
+
+def _build_behavioral_observatory(
+    news_text: str,
+    target_year: int,
+    mz: str,
+    sector: str,
+    metrics: dict,
+    tctx: dict,
+) -> dict:
+    """Build domain-agnostic COM-B Say-Do Gap analysis and Non-Participant Meta-Observer field log."""
+    dom = _detect_news_domain(news_text)
+    form_pct = float(metrics.get("formal_employment_pct", 62.0))
+    inf_pct = float(metrics.get("informal_or_unemployed_pct", 24.0))
+    dist_tr = float(metrics.get("median_dist_transit_m", 320.0))
+    dist_pol = float(metrics.get("median_dist_police_m", 850.0))
+    inseg = float(tctx.get("percepcion_inseguridad_pct", 58.0))
+    arr_k = round(int(tctx.get("arriendo_prom_clp", 650000)) / 1000)
+    vel = float(tctx.get("vel_punta_kmh", 21.0))
+    snippet = _extract_news_snippet(news_text, 85)
+
+    adopt_pct = round(max(18.0, min(68.0, 26.0 + form_pct * 0.42 - max(0.0, dist_tr - 300.0) * 0.015)), 1)
+    inertia_pct = round(max(15.0, min(55.0, 100.0 - adopt_pct - 18.0)), 1)
+    avoid_pct = round(max(8.0, min(42.0, 10.0 + inseg * 0.25)), 1)
+    friction_pct = round(max(10.0, min(48.0, 12.0 + inf_pct * 0.48 + (arr_k / 100.0))), 1)
+    civic_pct = round(max(12.0, min(52.0, 18.0 + form_pct * 0.28)), 1)
+
+    domain_templates = {
+        "Seguridad y Espacio Público": {
+            "gaps": [
+                ("Declaran querer recuperar la vida barrial y el comercio local en horarios extendidos.",
+                 f"En la práctica, un {avoid_pct}% adelanta el regreso a casa antes de las 20:00 y evita tramos con distancia > {int(dist_pol)}m a puntos policiales.",
+                 "Oportunidad física (iluminación, vigilancia y distancia a resguardo)", round(avoid_pct * 0.9, 1)),
+                ("Expresan disposición a organizarse en comités vecinales de prevención.",
+                 f"Solo un {civic_pct}% sostiene reuniones presenciales periódicas; el resto opta por monitoreo pasivo en chats vecinales y rejas privadas.",
+                 "Motivación reflexiva y confianza institucional", 24.5),
+            ],
+            "log": [
+                ("Mañana (07:30–09:30)", f"{mz} · Ejes comerciales y paraderos", "Desplazamiento rápido en grupos pequeños; alta rotación en apertura de locales y revisión de entornos antes de abrir cortinas."),
+                ("Tarde (13:00–17:00)", "Centro y servicios públicos", "Concentración de trámites y compras en horario diurno para evitar salir tarde; mayor flujo peatonal en vías iluminadas."),
+                ("Noche (19:30–22:30)", f"{mz} · Borde y plazas", "Cierre anticipado de comercios secundarios, veredas semivacías y preferencia por traslados puerta a puerta en vehículo o aplicación."),
+            ],
+        },
+        "Vivienda, Arriendo y Suelo": {
+            "gaps": [
+                ("Manifiestan aspiración a vivienda propia o arriendo formal cercano a equipamiento.",
+                 f"Con arriendos en ${arr_k} mil y {inf_pct}% sin red formal, un {friction_pct}% recurre a allegamiento, subarriendo informal o traslado hacia periferia.",
+                 "Capacidad económica (ingreso estable vs. valor de arriendo)", round(friction_pct * 0.92, 1)),
+                ("Declaran rechazo al crecimiento desordenado de asentamientos precarios.",
+                 f"Un {inertia_pct}% mantiene redes de consumo y trabajo ligadas al sector por cercanía laboral pese a la precariedad de servicios básicos.",
+                 "Oportunidad material (oferta habitacional asequible intra-urbana)", 29.0),
+            ],
+            "log": [
+                ("Mañana (07:30–09:30)", f"{mz} · Zonas residenciales y salidas", "Salidas tempranas desde sectores altos/periféricos con recorridos largos hacia polos de empleo y establecimientos escolares."),
+                ("Tarde (13:00–17:00)", "Oficinas municipales y comercio de barrio", "Filas en atención social/habitacional y compra fraccionada en almacenes cercanos para ajustar gasto diario."),
+                ("Noche (19:30–22:30)", f"{mz} · Pasajes y campamentos", "Alta ocupación interior de viviendas compartidas, carga de bidones/estanques y baja permanencia en áreas sin áreas verdes."),
+            ],
+        },
+        "Educación y Salud": {
+            "gaps": [
+                ("Declaran priorizar establecimientos y atención primaria cercana a su domicilio.",
+                 f"Un {friction_pct}% realiza viajes cruzados Norte–Centro por percepción de brecha de calidad, saturando transporte en hora punta ({vel} km/h).",
+                 "Oportunidad institucional (calidad homogénea por macrozona)", round(friction_pct * 0.85, 1)),
+                ("Expresan compromiso con controles preventivos y continuidad escolar.",
+                 f"En la práctica, un {avoid_pct}% posterga consultas no urgentes o trámites presenciales cuando coinciden con turnos laborales extensos.",
+                 "Capacidad temporal y compatibilidad laboral", 22.0),
+            ],
+            "log": [
+                ("Mañana (07:30–09:30)", f"{mz} · Entorno CESFAM y colegios", "Congestión breve en accesos escolares desde las 07:45 y filas tempranas de adultos mayores para toma de horas médicas."),
+                ("Tarde (13:00–17:00)", "Centros educativos y áreas verdes", "Traslado de estudiantes hacia talleres/preuniversitarios céntricos; uso de plazas cercanas como zona de espera."),
+                ("Noche (19:30–22:30)", "Urgencias y hogares", "Aumento de consultas vespertinas en SAPU tras la jornada laboral y uso de conectividad digital para tareas y trámites."),
+            ],
+        },
+        "Clima, Agua y Energía": {
+            "gaps": [
+                ("Declaran alta preocupación ambiental y disposición al ahorro energético/hídrico.",
+                 f"Ante alzas tarifarias o calor extremo, un {inertia_pct}% mantiene consumo base por falta de aislación térmica o artefactos eficientes en el hogar.",
+                 "Capacidad financiera para reconversión tecnológica doméstica", 27.5),
+                ("Valoran los espacios públicos verdes y el borde costero como refugio.",
+                 f"Entre las 12:00 y 16:30, un {avoid_pct}% evita caminar por ejes sin sombra y concentra sus salidas después de las 18:30.",
+                 "Oportunidad ambiental (sombra urbana e infraestructura hídrica)", round(avoid_pct * 0.88, 1)),
+            ],
+            "log": [
+                ("Mañana (07:30–09:30)", f"{mz} · Ferias y borde costero", "Concentración temprana de compras y caminata aprovechando brisa marina antes del alza de radiación UV."),
+                ("Tarde (13:00–17:00)", "Ejes urbanos expuestos", "Desplazamiento por veredas con sombra, búsqueda de locales climatizados y caída visible del flujo peatonal al aire libre."),
+                ("Noche (19:30–22:30)", "Borde costero y plazas", "Repunte nocturno de familias en paseos costeros para disipar calor acumulado en viviendas de techumbre ligera."),
+            ],
+        },
+        "Empleo, Minería y Economía": {
+            "gaps": [
+                ("Expresan interés en reconversión laboral y encadenamiento con grandes proyectos.",
+                 f"Mientras un {adopt_pct}% formalizado en {sector} accede a capacitación, un {friction_pct}% queda fuera por falta de certificación técnica o tiempo libre.",
+                 "Capacidad técnica y acceso a formación certificada", round(friction_pct * 0.9, 1)),
+                ("Apoyan la modernización comercial y tecnológica de la ciudad.",
+                 f"En la operación diaria, un {inertia_pct}% de pymes y trabajadores independientes sigue operando con medios tradicionales y baja digitalización comercial.",
+                 "Oportunidad de financiamiento y adopción digital", 26.0),
+            ],
+            "log": [
+                ("Mañana (07:30–09:30)", f"{mz} · Polos logísticos y paraderos", "Recambio de turnos, alto movimiento de transporte contratista y apertura escalonada de proveedores locales."),
+                ("Tarde (13:00–17:00)", "Centro financiero y zonas comerciales", "Trámites bancarios, carga/descarga en horarios restringidos y comparación activa de precios en comercio minorista."),
+                ("Noche (19:30–22:30)", "Sectores residenciales", "Retorno tardío de jornadas extendidas, consumo concentrado en plataformas digitales y descanso doméstico."),
+            ],
+        },
+        "Movilidad y Transporte": {
+            "gaps": [
+                ("Declaran alto respaldo a sistemas de transporte público modernos y ordenados.",
+                 f"Cuando el acceso a pie supera {int(dist_tr)}m o la velocidad cae bajo {vel} km/h, un {inertia_pct}% vuelve al vehículo particular o colectivo.",
+                 "Oportunidad física (último kilómetro, frecuencia e integración tarifaria)", round(inertia_pct * 0.85, 1)),
+                ("Manifiestan disposición a caminar más en ejes peatonales.",
+                 f"Un {avoid_pct}% sustituye la caminata por transporte puerta a puerta al caer la tarde por percepción de inseguridad ({inseg}%).",
+                 "Motivación automática y seguridad en el entorno vial", round(avoid_pct * 0.8, 1)),
+            ],
+            "log": [
+                ("Mañana (07:30–09:30)", f"{mz} · Corredores Norte–Centro", f"Flujo concentrado hacia nodos de transbordo, espera en paraderos y congestión en cruces semaforizados ({vel} km/h)."),
+                ("Tarde (13:00–17:00)", "Centro y polos de servicio", "Viajes cortos encadenados (trámites + compras), búsqueda de estacionamiento en superficie y rotación de carga."),
+                ("Noche (19:30–22:30)", f"{mz} · Ejes de retorno", "Descenso rápido de peatones solitarios, filas en puntos iluminados de transporte y preferencia por paradas cercanas al hogar."),
+            ],
+        },
+    }
+
+    tpl = domain_templates.get(dom, domain_templates["Empleo, Minería y Economía"])
+    indicators = [
+        {"label": "Adopción / Cambio de Hábito", "pct": adopt_pct, "detail": f"Segmento con capacidad material para ajustar su rutina ante el escenario ({dom})."},
+        {"label": "Inercia Conductual", "pct": inertia_pct, "detail": "Aprueba el cambio en discurso pero mantiene su hábito cotidiano previo."},
+        {"label": "Conductas de Evitación", "pct": avoid_pct, "detail": "Desplaza horarios, rutas o reduce permanencia en espacio público por riesgo/costo."},
+        {"label": "Fricción de Acceso / Costo", "pct": friction_pct, "detail": "Bloqueado por distancia a equipamiento, tarifa o falta de red laboral formal."},
+        {"label": "Respuesta Cívica Activa", "pct": civic_pct, "detail": "Participa en redes vecinales, consultas o seguimiento público de la medida."},
+    ]
+    say_do_gaps = [
+        {"declared_attitude": g[0], "observed_behavior": g[1], "comb_barrier": g[2], "gap_magnitude_pct": g[3]}
+        for g in tpl["gaps"]
+    ]
+    ethnographic_log = [
+        {"window": l[0], "node": l[1], "observed_conduct": l[2]}
+        for l in tpl["log"]
+    ]
+    synthesis = (
+        f"En el dominio '{dom}' al año {target_year}, la observación no participante sobre '{snippet}' muestra una brecha clara "
+        f"entre discurso y conducta: aunque existe apertura declarada al cambio, solo un {adopt_pct}% modifica efectivamente su rutina, "
+        f"mientras un {friction_pct}% enfrenta fricciones materiales (empleo, costo o distancia) y un {avoid_pct}% adopta conductas defensivas o de evitación."
+    )
+    return {
+        "domain_detected": dom,
+        "indicators": indicators,
+        "say_do_gaps": say_do_gaps,
+        "ethnographic_log": ethnographic_log,
+        "behavioral_synthesis": synthesis,
+    }
 
 
 def _summarize_news_for_speech(news_text: str) -> str:
@@ -420,6 +615,14 @@ def _deterministic_news_projection(
                 ],
             },
         ],
+        "behavioral_observatory": _build_behavioral_observatory(
+            news_text=news_text,
+            target_year=yr,
+            mz=mz,
+            sector=sector,
+            metrics=metrics,
+            tctx=tctx,
+        ),
         "rrss_video_script": _compose_rrss_script(
             news_text=news_text,
             target_year=yr,
@@ -526,7 +729,7 @@ def simulate_news_future_projection(
                 "}"
             )
             p2 = prompt_base + (
-                "Responde SOLO en JSON válido con 'focus_group' y 'osterwalder_empathy_maps'. "
+                "Responde SOLO en JSON válido con 'focus_group', 'osterwalder_empathy_maps' y 'behavioral_observatory' (meta-observador no participante de conducta real, adaptado 100% al tema de la noticia: seguridad, vivienda, educación, salud, empleo, clima o movilidad). "
                 "PROHIBIDO repetir la misma frase entre participantes o entre cuadrantes del mapa:\n"
                 "{\n"
                 '  "focus_group": [{"round": 1, "speaker": "...", "segment": "...", "stance": "...", "intervention": "opinión concreta de 15-25 palabras"}, ... (5 turnos únicos en 2 rondas)],\n'
@@ -534,7 +737,16 @@ def simulate_news_future_projection(
                 '    {"persona_label": "Público 1...", "segment_tag": "...", "thinks_and_feels": ["..."], "sees": ["..."], "hears": ["..."], "says_and_does": ["..."], "pains": ["..."], "gains": ["..."]},\n'
                 '    {"persona_label": "Público 2...", "segment_tag": "...", "thinks_and_feels": ["..."], "sees": ["..."], "hears": ["..."], "says_and_does": ["..."], "pains": ["..."], "gains": ["..."]},\n'
                 '    {"persona_label": "Público 3...", "segment_tag": "...", "thinks_and_feels": ["..."], "sees": ["..."], "hears": ["..."], "says_and_does": ["..."], "pains": ["..."], "gains": ["..."]}\n'
-                "  ]\n"
+                "  ],\n"
+                '  "behavioral_observatory": {\n'
+                '    "say_do_gaps": [{"declared_attitude": "lo que declaran...", "observed_behavior": "lo que realmente hacen...", "comb_barrier": "Capacidad/Oportunidad/Motivación...", "gap_magnitude_pct": 28.0}],\n'
+                '    "ethnographic_log": [\n'
+                '      {"window": "Mañana (07:30–09:30)", "node": "nodo urbano relevante a la noticia...", "observed_conduct": "solo conductas observables sin entrevistar..."},\n'
+                '      {"window": "Tarde (13:00–17:00)", "node": "...", "observed_conduct": "..."},\n'
+                '      {"window": "Noche (19:30–22:30)", "node": "...", "observed_conduct": "..."}\n'
+                "    ],\n"
+                '    "behavioral_synthesis": "síntesis de lo que la gente realmente hace frente a esta noticia"\n'
+                "  }\n"
                 "}"
             )
             d1 = _call_ollama(p1)
@@ -639,6 +851,25 @@ def simulate_news_future_projection(
         if "?" not in final_script and "comentarios" not in final_script.lower():
             final_script = final_script.rstrip(".") + ". ¿Y tú qué opinas sobre este futuro para Antofagasta? Te leo en los comentarios."
 
+    # Gate 6: Behavioral Observatory (always keep quantitative indicators + domain + non-repetitive field log)
+    bo_det = det_fb["behavioral_observatory"]
+    bo_raw = data.get("behavioral_observatory")
+    if not isinstance(bo_raw, dict):
+        bo_final = bo_det
+    else:
+        log_raw = bo_raw.get("ethnographic_log") or []
+        gaps_raw = bo_raw.get("say_do_gaps") or []
+        log_texts = [str(l.get("observed_conduct", "")).strip() for l in log_raw if isinstance(l, dict)]
+        valid_log = len(log_raw) == 3 and len(set(log_texts)) == 3 and all(len(t) >= 25 for t in log_texts)
+        valid_gaps = len(gaps_raw) >= 1 and all(isinstance(g, dict) and len(str(g.get("observed_behavior", ""))) >= 20 for g in gaps_raw)
+        bo_final = {
+            "domain_detected": bo_det["domain_detected"],
+            "indicators": bo_det["indicators"],
+            "say_do_gaps": gaps_raw if valid_gaps else bo_det["say_do_gaps"],
+            "ethnographic_log": log_raw if valid_log else bo_det["ethnographic_log"],
+            "behavioral_synthesis": bo_raw.get("behavioral_synthesis") if len(str(bo_raw.get("behavioral_synthesis", ""))) >= 40 else bo_det["behavioral_synthesis"],
+        }
+
     return NewsFutureProjection(
         target_date=target_date.isoformat(),
         years_ahead=years_ahead,
@@ -653,5 +884,6 @@ def simulate_news_future_projection(
         focus_group=[NewsFocusTurn(**t) for t in data.get("focus_group", [])],
         discourse_analysis=DiscourseAnalysis(**data.get("discourse_analysis", {})),
         osterwalder_empathy_maps=[OsterwalderMap(**m) for m in data.get("osterwalder_empathy_maps", [])],
+        behavioral_observatory=BehavioralObservatory(**bo_final),
         rrss_video_script=final_script,
     )

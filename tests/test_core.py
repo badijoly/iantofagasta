@@ -272,3 +272,8 @@ def test_fastapi_web_endpoints() -> None:
     assert nf["discourse_analysis"]["opinion_synthesis"]
     assert nf["rrss_video_script"].startswith("He construido un gemelo digital de Antofagasta")
     assert "[" not in nf["rrss_video_script"] and "]" not in nf["rrss_video_script"]
+    bo = nf["behavioral_observatory"]
+    assert bo is not None
+    assert len(bo["indicators"]) == 5
+    assert len(bo["say_do_gaps"]) >= 2
+    assert len(bo["ethnographic_log"]) == 3

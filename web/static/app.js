@@ -566,6 +566,54 @@ async function renderActiveModule() {
           </div>
         `).join("")}
 
+        ${(() => {
+          const bo = res.behavioral_observatory;
+          if (!bo) return "";
+          return `
+            <div class="field" style="margin:18px 0 10px;"><label>👁️ Observatorio Conductual &amp; Bitácora Etnográfica (COM-B · ${bo.domain_detected})</label></div>
+            <div class="pulse-narrative" style="border-left:4px solid var(--sky);margin-bottom:14px;">
+              <strong>Lo que la gente HACE (Conducta Revelada):</strong> ${bo.behavioral_synthesis || ""}
+            </div>
+            <div class="kpi-grid-6" style="grid-template-columns:repeat(5,1fr);margin-bottom:14px;">
+              ${(bo.indicators || []).map((ind) => `
+                <div class="kpi-box">
+                  <div class="kpi-label">${ind.label}</div>
+                  <div class="kpi-val" style="color:var(--mint);">${ind.pct}%</div>
+                  <div class="kpi-sub">${ind.detail}</div>
+                </div>
+              `).join("")}
+            </div>
+            <div class="focus-split" style="margin-bottom:18px;">
+              <div>
+                <div class="field" style="margin-bottom:8px;"><label>⚖️ Brecha "Dice vs. Hace" (Modelo COM-B)</label></div>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  ${(bo.say_do_gaps || []).map((g) => `
+                    <div class="kpi-box">
+                      <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                        <span style="font-size:0.74rem;color:var(--gold);font-weight:600;">Barrera COM-B: ${g.comb_barrier}</span>
+                        <span class="badge-pill" style="color:var(--coral);">Brecha ~${g.gap_magnitude_pct}%</span>
+                      </div>
+                      <div style="font-size:0.8rem;margin-bottom:4px;"><strong style="color:var(--sky);">💬 Dicen:</strong> ${g.declared_attitude}</div>
+                      <div style="font-size:0.8rem;"><strong style="color:var(--mint);">🚶 Hacen:</strong> ${g.observed_behavior}</div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+              <div>
+                <div class="field" style="margin-bottom:8px;"><label>📓 Crónica del Meta-Observador No Participante</label></div>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  ${(bo.ethnographic_log || []).map((l) => `
+                    <div class="kpi-box">
+                      <div style="font-size:0.76rem;color:var(--orchid);font-weight:600;margin-bottom:4px;">${l.window} · ${l.node}</div>
+                      <div style="font-size:0.8rem;color:#cbd5e1;">${l.observed_conduct}</div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+          `;
+        })()}
+
         <div class="kpi-box" style="margin-top:16px;border-left:4px solid var(--gold);background:rgba(255,224,102,0.06);">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
             <div>
