@@ -625,7 +625,7 @@ async function renderActiveModule() {
               <button class="nav-btn" id="nf_export_pdf" style="padding:6px 14px;font-size:0.78rem;border-color:rgba(103,232,249,0.45);color:var(--sky);">📄 Exportar Todo (PDF)</button>
             </div>
           </div>
-          <p id="nf_script_txt" style="font-size:0.92rem;line-height:1.58;color:#f8fafc;">${res.rrss_video_script || ""}</p>
+          <p id="nf_script_txt" style="font-size:0.92rem;line-height:1.58;color:#f8fafc;white-space:pre-line;">${res.rrss_video_script || ""}</p>
         </div>
       `;
       const copyBtn = document.getElementById("nf_copy_script");

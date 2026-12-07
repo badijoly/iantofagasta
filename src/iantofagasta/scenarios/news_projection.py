@@ -294,10 +294,17 @@ def _summarize_news_for_speech(news_text: str) -> str:
     # Strip common bureaucratic date/office prefixes
     clean = re.sub(r"^con fecha [^,]+,\s*", "", clean, flags=re.IGNORECASE)
     clean = re.sub(r"^ingres[oó] a la oficina de partes[^,]*?(?:propuesta|proyecto|iniciativa)\s+(?:privada\s+)?(?:de\s+[^,]+?)?\s*(?:para|sobre|bajo)?\s*", "", clean, flags=re.IGNORECASE)
+    clean = re.sub(
+        r"^(?:la\s+municipalidad\s+de\s+antofagasta|el\s+municipio|el\s+gobierno|el\s+ministerio)\s+(?:present[oó]|anunci[oó]|aprob[oó]|lanz[oó]|ingres[oó])\s+(?:en\s+\d{4}\s+)?",
+        "",
+        clean,
+        flags=re.IGNORECASE,
+    )
+    clean = re.sub(r"^(?:se\s+)?(?:aprueba|anuncia|presenta|aumentan|sube|cae)\s+(?:un\s+\d+%\s+)?", "", clean, flags=re.IGNORECASE)
     first_sent = clean.split(".")[0].strip()
     words = first_sent.split()
-    if len(words) > 12:
-        words = words[:12]
+    if len(words) > 7:
+        words = words[:7]
     while words and words[-1].lower().strip(".,;:") in (
         "de", "del", "en", "y", "o", "para", "por", "el", "la", "los", "las",
         "a", "con", "un", "una", "que", "cual", "donde", "como", "su", "sus",
@@ -373,16 +380,21 @@ def _load_territorial_context(macrozona: str, db_path: Path = DUCKDB_PATH) -> di
     return ctx
 
 
-def _build_hook_question(domain: str, mz_plain: str) -> str:
+def _build_hook_question(domain: str, mz_plain: str, news_text: str = "") -> str:
+    txt = news_text.lower()
+    if "metro" in txt:
+        return "¿Cómo cambiaría la movilidad en la ciudad con una red de Metro?"
+    if "estacionamiento" in txt:
+        return "¿Cómo cambiaría el centro con estacionamientos subterráneos?"
     hooks = {
-        "Movilidad y Transporte": f"¿Cómo cambiaría tu viaje diario en {mz_plain} si se transforma la movilidad de Antofagasta?",
-        "Seguridad y Espacio Público": f"¿Cómo cambiaría tu rutina diaria si recuperamos la tranquilidad en las calles de {mz_plain}?",
-        "Vivienda, Arriendo y Suelo": f"¿Podrán las familias de {mz_plain} acceder a vivienda y arriendos sostenibles en el futuro?",
-        "Educación y Salud": f"¿Qué cambiaría en tu hogar si mejora el acceso a educación y salud en {mz_plain}?",
-        "Clima, Agua y Energía": f"¿Está preparado tu hogar en {mz_plain} para el clima futuro y el costo del agua y la luz?",
-        "Empleo, Minería y Economía": f"¿Cómo impactará el nuevo escenario económico en el trabajo y el bolsillo de {mz_plain}?",
+        "Movilidad y Transporte": "¿Cómo cambiaría la movilidad en Antofagasta con este nuevo escenario?",
+        "Seguridad y Espacio Público": f"¿Cómo cambiaría la vida de barrio si recuperamos la seguridad en {mz_plain}?",
+        "Vivienda, Arriendo y Suelo": "¿Podrán las familias antofagastinas acceder a vivienda y arriendos sostenibles?",
+        "Educación y Salud": f"¿Qué cambiaría en tu hogar con mejor educación y salud en {mz_plain}?",
+        "Clima, Agua y Energía": "¿Está preparada Antofagasta para el clima futuro y el costo del agua y la luz?",
+        "Empleo, Minería y Economía": "¿Cómo impactará este escenario en el trabajo y el bolsillo de Antofagasta?",
     }
-    return hooks.get(domain, f"¿Cómo imaginas el día a día en {mz_plain} frente a los cambios que vienen para Antofagasta?")
+    return hooks.get(domain, "¿Cómo imaginas el futuro de Antofagasta frente a este cambio?")
 
 
 def _compose_rrss_script(
@@ -399,49 +411,36 @@ def _compose_rrss_script(
     metrics: dict | None = None,
     tctx: dict | None = None,
 ) -> str:
-    """Redact a fluent <60s RRSS spoken script following the exact Hook + News + Opportunities/Challenges + CTA schema."""
+    """Redact a clean, direct, oral RRSS spoken script matching the user's communication voice."""
     dom = _detect_news_domain(news_text)
     news_clause = _summarize_news_for_speech(news_text)
     pop_k = f"{round(proj_pop / 1000):,} mil".replace(",", ".")
     who_plain, mz_plain, sec_plain = _humanize_audience(mz, age, q, sector)
-    hook = _build_hook_question(dom, mz_plain)
-    tema = f"{sec_plain}, el costo de vida y los servicios en {mz_plain}"
+    hook = _build_hook_question(dom, mz_plain, news_text=news_text)
+    tema = sec_plain if sec_plain != "el trabajo diario" else f"el costo de vida y los servicios en {mz_plain}"
 
     metrics = metrics or {}
-    tctx = tctx or {}
     form_pct = round(float(metrics.get("formal_employment_pct", 62.0)))
-    inf_pct = round(float(metrics.get("informal_or_unemployed_pct", 24.0)))
-    arr_k = round(int(tctx.get("arriendo_prom_clp", 650000)) / 1000)
-    vel = tctx.get("vel_punta_kmh", 21.0)
-    facts = _extract_news_facts(news_text, date(target_year, 1, 1))
-    fig_hint = f" ({', '.join(facts['key_figures'][:2])})" if facts["key_figures"] else ""
 
-    first_syn_sent = ""
-    if opinion_synthesis and len(opinion_synthesis.strip()) > 45:
-        cand = opinion_synthesis.strip().split(".")[0].strip()
-        if 8 <= len(cand.split()) <= 24:
-            first_syn_sent = cand[0].lower() + cand[1:]
-
-    if first_syn_sent:
-        contexto = f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, {first_syn_sent}"
+    if form_pct >= 50 and sec_plain != "el trabajo diario":
+        oportunidades = f"aprovechar la formalidad en {sec_plain} para reconversión laboral y mejorar traslados"
+    elif form_pct >= 50:
+        oportunidades = f"impulsar empleo formal, modernizar servicios y dinamizar la vida urbana en {mz_plain}"
     else:
-        contexto = f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, las personas perciben efectos diferenciados según su sector y estabilidad laboral"
+        oportunidades = f"generar alivio directo al presupuesto familiar y acercar inversión a {mz_plain}"
 
-    if form_pct >= 50:
-        oportunidades = f"aprovechar la formalidad en {sec_plain} ({form_pct}%) para reconversión laboral y mejorar traslados frente a los {vel} km/h actuales"
+    if dom == "Movilidad y Transporte":
+        desafios = f"evitar que los arriendos, la inseguridad y el área de la ciudad fuera de esta red dejen rezagados a {who_plain}"
     else:
-        oportunidades = f"generar alivio directo en el presupuesto familiar y acercar servicios e inversión a {mz_plain}"
-
-    desafios = (
-        f"evitar que los arriendos (${arr_k} mil promedio), la inseguridad y el {inf_pct}% sin red formal "
-        f"dejen rezagados a {who_plain}"
-    )
+        desafios = f"evitar que los arriendos, la inseguridad y la brecha territorial dejen rezagados a {who_plain}"
 
     return (
-        f"{hook} y a partir de la noticia {news_clause}, le he consultado a los habitantes del gemelo digital de Antofagasta "
-        f"qué opinan sobre {tema} en el año {target_year}. "
-        f"En ese horizonte observamos que {contexto}: las mayores oportunidades están en {oportunidades}, "
-        f"y los mayores desafíos están en {desafios}. ¿Qué opinas? Te leo en los comentarios."
+        f"{hook}\n\n"
+        f"A partir de la noticia {news_clause}, le he consultado a los habitantes del gemelo digital de Antofagasta "
+        f"qué opinan sobre {tema}, en el año {target_year}.\n\n"
+        f"En ese horizonte observamos que en una ciudad sobre los {pop_k} habitantes, las mayores oportunidades están en {oportunidades} "
+        f"y los mayores desafíos están en {desafios}. ¿Qué opinas?\n\n"
+        f"Comparte tus pensamientos en los comentarios."
     )
 
 
@@ -840,8 +839,9 @@ def simulate_news_future_projection(
         and "las mayores oportunidades" in raw_low
         and "los mayores desafíos" in raw_low
     )
-    enough_depth = 100 <= len(raw_script.split()) <= 155
-    if not raw_script or not enough_depth or has_placeholders or has_jargon or has_bureaucracy or has_leaked or not mentions_news or not valid_prefix:
+    enough_depth = 75 <= len(raw_script.split()) <= 140
+    has_parens = "(" in raw_script or ")" in raw_script
+    if not raw_script or not enough_depth or has_parens or has_placeholders or has_jargon or has_bureaucracy or has_leaked or not mentions_news or not valid_prefix:
         da_obj = DiscourseAnalysis(**data.get("discourse_analysis", {}))
         mz_lbl = ", ".join(filters.get("macrozona") or [dom_mz])
         q_lbl = ", ".join(filters.get("quintil") or [metrics.get("dominant_quintil", "todos los quintiles")])
