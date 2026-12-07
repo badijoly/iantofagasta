@@ -270,7 +270,10 @@ def test_fastapi_web_endpoints() -> None:
     assert len(nf["focus_group"]) >= 4
     assert len(nf["osterwalder_empathy_maps"]) == 3
     assert nf["discourse_analysis"]["opinion_synthesis"]
-    assert nf["rrss_video_script"].startswith("He construido un gemelo digital de Antofagasta")
+    assert nf["rrss_video_script"].startswith("¿")
+    assert "gemelo digital de Antofagasta" in nf["rrss_video_script"]
+    assert "las mayores oportunidades" in nf["rrss_video_script"]
+    assert "los mayores desafíos" in nf["rrss_video_script"]
     assert "[" not in nf["rrss_video_script"] and "]" not in nf["rrss_video_script"]
     bo = nf["behavioral_observatory"]
     assert bo is not None

@@ -373,6 +373,18 @@ def _load_territorial_context(macrozona: str, db_path: Path = DUCKDB_PATH) -> di
     return ctx
 
 
+def _build_hook_question(domain: str, mz_plain: str) -> str:
+    hooks = {
+        "Movilidad y Transporte": f"¿Cómo cambiaría tu viaje diario en {mz_plain} si se transforma la movilidad de Antofagasta?",
+        "Seguridad y Espacio Público": f"¿Cómo cambiaría tu rutina diaria si recuperamos la tranquilidad en las calles de {mz_plain}?",
+        "Vivienda, Arriendo y Suelo": f"¿Podrán las familias de {mz_plain} acceder a vivienda y arriendos sostenibles en el futuro?",
+        "Educación y Salud": f"¿Qué cambiaría en tu hogar si mejora el acceso a educación y salud en {mz_plain}?",
+        "Clima, Agua y Energía": f"¿Está preparado tu hogar en {mz_plain} para el clima futuro y el costo del agua y la luz?",
+        "Empleo, Minería y Economía": f"¿Cómo impactará el nuevo escenario económico en el trabajo y el bolsillo de {mz_plain}?",
+    }
+    return hooks.get(domain, f"¿Cómo imaginas el día a día en {mz_plain} frente a los cambios que vienen para Antofagasta?")
+
+
 def _compose_rrss_script(
     news_text: str,
     target_year: int,
@@ -387,11 +399,13 @@ def _compose_rrss_script(
     metrics: dict | None = None,
     tctx: dict | None = None,
 ) -> str:
-    """Redact a fluent, insightful <40s RRSS spoken script synthesized from real empirical data."""
+    """Redact a fluent <60s RRSS spoken script following the exact Hook + News + Opportunities/Challenges + CTA schema."""
+    dom = _detect_news_domain(news_text)
     news_clause = _summarize_news_for_speech(news_text)
     pop_k = f"{round(proj_pop / 1000):,} mil".replace(",", ".")
     who_plain, mz_plain, sec_plain = _humanize_audience(mz, age, q, sector)
-    tema = f"cómo cambia su costo de vida, {sec_plain} y el día a día en {mz_plain}"
+    hook = _build_hook_question(dom, mz_plain)
+    tema = f"{sec_plain}, el costo de vida y los servicios en {mz_plain}"
 
     metrics = metrics or {}
     tctx = tctx or {}
@@ -402,38 +416,32 @@ def _compose_rrss_script(
     facts = _extract_news_facts(news_text, date(target_year, 1, 1))
     fig_hint = f" ({', '.join(facts['key_figures'][:2])})" if facts["key_figures"] else ""
 
-    if form_pct >= 50:
-        labor_clause = (
-            f"en {sec_plain} ({form_pct}% empleo formal), los trabajadores ven oportunidades de eficiencia frente a traslados de {vel} km/h"
-        )
-    else:
-        labor_clause = (
-            f"en {mz_plain} ({inf_pct}% sin red formal y arriendos de ${arr_k} mil), los hogares sienten presión directa en su presupuesto"
-        )
-
     first_syn_sent = ""
     if opinion_synthesis and len(opinion_synthesis.strip()) > 45:
         cand = opinion_synthesis.strip().split(".")[0].strip()
-        if 8 <= len(cand.split()) <= 26:
+        if 8 <= len(cand.split()) <= 24:
             first_syn_sent = cand[0].lower() + cand[1:]
 
     if first_syn_sent:
-        hallazgo = (
-            f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, {first_syn_sent}. "
-            f"Al cruzar los datos, mientras {labor_clause}, {who_plain} expresan preocupación por la seguridad y el costo de acceso"
-        )
+        contexto = f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, {first_syn_sent}"
     else:
-        hallazgo = (
-            f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, las personas perciben efectos desiguales. "
-            f"Mientras {labor_clause}, {who_plain} sienten preocupación por la seguridad, "
-            f"el costo de vida y la equidad entre barrios"
-        )
+        contexto = f"en una ciudad sobre los {pop_k} habitantes{fig_hint}, las personas perciben efectos diferenciados según su sector y estabilidad laboral"
+
+    if form_pct >= 50:
+        oportunidades = f"aprovechar la formalidad en {sec_plain} ({form_pct}%) para reconversión laboral y mejorar traslados frente a los {vel} km/h actuales"
+    else:
+        oportunidades = f"generar alivio directo en el presupuesto familiar y acercar servicios e inversión a {mz_plain}"
+
+    desafios = (
+        f"evitar que los arriendos (${arr_k} mil promedio), la inseguridad y el {inf_pct}% sin red formal "
+        f"dejen rezagados a {who_plain}"
+    )
 
     return (
-        f"He construido un gemelo digital de Antofagasta y a partir de la noticia {news_clause}, "
-        f"consultamos a los habitantes el año {target_year} sobre {tema}. "
-        f"A partir de esto observamos que {hallazgo}. "
-        f"¿Y tú qué opinas: mejoraría la vida en {mz_plain} o abriría nuevas tensiones? Te leo en comentarios."
+        f"{hook} y a partir de la noticia {news_clause}, le he consultado a los habitantes del gemelo digital de Antofagasta "
+        f"qué opinan sobre {tema} en el año {target_year}. "
+        f"En ese horizonte observamos que {contexto}: las mayores oportunidades están en {oportunidades}, "
+        f"y los mayores desafíos están en {desafios}. ¿Qué opinas? Te leo en los comentarios."
     )
 
 
@@ -702,9 +710,9 @@ def simulate_news_future_projection(
         '    {"persona_label": "...", "segment_tag": "...", "thinks_and_feels": ["frase única 8-16 palabras..."], "sees": ["frase única diferente..."], "hears": ["frase única diferente..."], "says_and_does": ["frase única diferente..."], "pains": ["dolor concreto diferente..."], "gains": ["ganancia esperada diferente..."]},\n'
         '    ... (3 públicos distintos sin repetir frases entre cuadrantes ni personas)\n'
         "  ],\n"
-        '  "rrss_video_script": "Guión hablado para video corto (115 a 145 palabras, ~50-58 seg), sin jerga técnica (Q1-Q5, quintil, macrozona) ni corchetes. Empieza con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (...), le he consultado a los habitantes de la ciudad el año '
+        '  "rrss_video_script": "Guión hablado para video corto (110 a 145 palabras, ~50-58 seg), tono no categórico (perciben, sienten, valorarían), sin jerga técnica (Q1-Q5, quintil, macrozona) ni corchetes. Sigue EXACTAMENTE este esquema: (1) Pregunta inicial gancho sobre el tema; (2) y a partir de la noticia sobre (...), le he preguntado a los habitantes del gemelo digital de Antofagasta qué opinan sobre (...) en el año '
         f'{target_date.year}'
-        ' sobre (...); sigue con: A partir de esto observamos que las personas perciben (...); y cierra con una pregunta Call to Action."\n'
+        '.; (3) En ese horizonte observamos que (...): las mayores oportunidades están en (...), y los mayores desafíos están en (...).; (4) Cierra con: ¿Qué opinas? Te leo en los comentarios."\n'
         "}"
     )
 
@@ -725,9 +733,9 @@ def simulate_news_future_projection(
                 '  "city_evolution_summary": "párrafo de 3-4 frases interpretando datos y cifras de la noticia al año objetivo",\n'
                 '  "structural_impacts": {"urbano_territorial": "impacto urbano...", "economico_laboral": "impacto laboral en el sector...", "sociodemografico": "impacto demográfico...", "institucional_civico": "impacto institucional..."},\n'
                 '  "discourse_analysis": {"emotional_tone": "breve descripción del clima emocional", "dominant_frames": ["marco completo de 8-14 palabras", "segundo marco completo", "tercer marco completo"], "key_concepts": ["concepto1", "concepto2", "concepto3", "concepto4"], "opinion_synthesis": "síntesis analítica profunda distinta al tono emocional", "consensus_and_cleavages": ["consenso...", "clivaje..."]},\n'
-                '  "rrss_video_script": "Guión fluido de 120 a 145 palabras (~55 seg), lenguaje divulgativo sin Q1-Q5/quintil/macrozona. Empieza con: He construido un gemelo digital de Antofagasta y a partir de la noticia sobre (...), le he consultado a los habitantes de la ciudad el año '
+                '  "rrss_video_script": "Guión fluido de 110 a 145 palabras (~55 seg), tono no categórico, sin Q1-Q5/quintil/macrozona. Esquema obligatorio: (1) Pregunta inicial gancho; (2) y a partir de la noticia sobre (...), le he preguntado a los habitantes del gemelo digital de Antofagasta qué opinan sobre (...) en el año '
                 f'{target_date.year}'
-                ' sobre (...); sigue con: A partir de esto observamos que las personas perciben (...); cierra con una pregunta Call to Action."\n'
+                '.; (3) En ese horizonte observamos que (...): las mayores oportunidades están en (...), y los mayores desafíos están en (...).; (4) ¿Qué opinas? Te leo en los comentarios."\n'
                 "}"
             )
             p2 = prompt_base + (
@@ -826,8 +834,13 @@ def simulate_news_future_projection(
     has_leaked = "ampliación portuaria" in raw_low and "ampliación portuaria" not in news_text.lower()
     news_kw = [w.strip(".,;:¡!¿?\"'()") for w in news_text.lower().split() if len(w.strip(".,;:¡!¿?\"'()")) >= 5]
     mentions_news = (not news_kw) or any(w in raw_low for w in news_kw)
-    valid_prefix = raw_script.startswith("He construido un gemelo digital de Antofagasta")
-    enough_depth = len(raw_script.split()) >= 105
+    valid_prefix = (
+        raw_script.startswith("¿")
+        and "gemelo digital de Antofagasta" in raw_script
+        and "las mayores oportunidades" in raw_low
+        and "los mayores desafíos" in raw_low
+    )
+    enough_depth = 100 <= len(raw_script.split()) <= 155
     if not raw_script or not enough_depth or has_placeholders or has_jargon or has_bureaucracy or has_leaked or not mentions_news or not valid_prefix:
         da_obj = DiscourseAnalysis(**data.get("discourse_analysis", {}))
         mz_lbl = ", ".join(filters.get("macrozona") or [dom_mz])
